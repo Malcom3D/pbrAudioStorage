@@ -329,7 +329,7 @@ class Blosc2Backend:
         track_arr = self._wstore[track_path]
         audio_data = track_arr[signal_idx]
         if absolute:
-            track_meta = self.get_meta(path=track_path, signal_idx)
+            track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
             abs_data_length = track_meta.absolute_sample_idx + audio_data.shape[0]
             abs_audio_data = np.zeros((abs_data_length,), dtype=np.float32)
             abs_audio_data[absolute_sample_idx:abs_data_length] = audio_data
