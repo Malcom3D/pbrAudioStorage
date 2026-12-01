@@ -62,6 +62,7 @@ class AudioDataType:
     default_behavior: str = DefaultBehavior.NONE.value
 
     # ---- audio metadata (subset of soundfile / surround / ambisonic) ----
+    absolute_sample_idx: int = None # timeline absolute start position in samples of audio data
     sample_rate: int = 48000
     bit_depth: int = 32
     subtype: str = "FLOAT"
@@ -90,7 +91,7 @@ class AudioDataType:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AudioDataType":
         known = {
-            "name", "id", "data_type", "default_behavior",
+            "name", "id", "data_type", "default_behavior", "start_frame", "start_sample",
             "sample_rate", "bit_depth", "subtype", "channels", "track_group",
             "surround_type", "ambisonic_order", "layout",
             "child_indices", "child_names", "chains", "metadata",

@@ -116,6 +116,7 @@ class Blosc2Backend:
                 id=t_idx,
                 data_type=schema.default_kinds['track'],
                 default_behavior=schema.default_behaviors['track'],
+                absolute_sample_idx=schema.absolute_sample_idx,
                 sample_rate=schema.sample_rate,
                 bit_depth=schema.bit_depth,
                 subtype=schema.subtype,
@@ -133,6 +134,7 @@ class Blosc2Backend:
                     id=s_idx,
                     data_type=schema.default_kinds['signal'],
                     default_behavior=schema.default_behaviors['signal'],
+                    absolute_sample_idx=schema.absolute_sample_idx,
                     sample_rate=schema.sample_rate,
                     bit_depth=schema.bit_depth,
                     subtype=schema.subtype,
@@ -151,6 +153,7 @@ class Blosc2Backend:
             id=obj_idx,
             data_type=schema.default_kinds['object'],
             default_behavior=schema.default_behaviors['object'],
+            absolute_sample_idx=schema.absolute_sample_idx,
             sample_rate=schema.sample_rate,
             bit_depth=schema.bit_depth,
             subtype=schema.subtype,
@@ -172,6 +175,7 @@ class Blosc2Backend:
                 id=engine_id,
                 data_type=schema.default_kinds['engine'],
                 default_behavior=schema.default_behaviors['engine'],
+                absolute_sample_idx=schema.absolute_sample_idx,
                 sample_rate=schema.sample_rate,
                 bit_depth=schema.bit_depth,
                 subtype=schema.subtype,
@@ -193,6 +197,7 @@ class Blosc2Backend:
                 id=collection_id,
                 data_type=schema.default_kinds['collection'],
                 default_behavior=schema.default_behaviors['collection'],
+                absolute_sample_idx=schema.absolute_sample_idx,
                 sample_rate=schema.sample_rate,
                 bit_depth=schema.bit_depth,
                 subtype=schema.subtype,
@@ -258,6 +263,7 @@ class Blosc2Backend:
                         signal_idx = signal_meta.child_indices[child_idx]
                         break
 
+            # Always use signal_idx 0 if signal default_behaviors is 'single'
             if signal_idx is None and len(signals_meta) == 1 and schema.default_behaviors['signal'] == 'single':
                 signal_idx = 0
 
@@ -282,6 +288,7 @@ class Blosc2Backend:
                     id=signal_idx,
                     data_type=schema.default_kinds['signal'],
                     default_behavior=schema.default_behaviors['signal'],
+                    absolute_sample_idx=schema.absolute_sample_idx,
                     sample_rate=schema.sample_rate,
                     bit_depth=schema.bit_depth,
                     subtype=schema.subtype,
@@ -314,13 +321,20 @@ class Blosc2Backend:
         import gc
         gc.collect()
 
-    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int) -> np.ndarray:
+    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute: bool = False) -> np.ndarray:
         """
         Read a signal
         """
         track_path = f"/{collection}/{engine}/{obj_idx}/{track_name}"
         track_arr = self._wstore[track_path]
-        return track_arr[signal_idx].reshape(1,-1)
+        audio_data = track_arr[signal_idx]
+        if absolute:
+            track_meta = self.get_meta(path=track_path, signal_idx)
+            abs_data_length = track_meta.absolute_sample_idx + audio_data.shape[0]
+            abs_audio_data = np.zeros((abs_data_length,), dtype=np.float32)
+            abs_audio_data[absolute_sample_idx:abs_data_length] = audio_data
+            return abs_audio_data.reshape(1,-1)
+        return audio_data.reshape(1,-1)
 
     def get_child(self, paths: List[str] = ['/']) -> List[str]:
         for path in paths:
