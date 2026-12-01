@@ -89,7 +89,7 @@ class StorageEngine:
             raise StorageError(f"unknown backend {self.backend!r}; known: {sorted(_BACKENDS)}")
         self._backend = cls(urlpath=self.urlpath, cparams=cparams, dparams=dparams)
 
-    def register(self, collection: str, objs_type: str, engine: str, track_group: str, track_names: Sequence[str], signal_type: str, default_behaviors: Dict[str, str], default_kinds: Dict[str, str], absolute_sample_idx: int = None, total_samples: int = None, sample_rate: int = None, bit_depth: int = None, subtype: str = None, metadata: Optional[Dict[str, Any]] = None):
+    def register(self, collection: str, objs_type: str, engine: str, track_group: str, track_names: Sequence[str], signal_type: str, default_behaviors: Dict[str, str], default_kinds: Dict[str, str], absolute_sample_idx: int = 0, total_samples: int = None, sample_rate: int = None, bit_depth: int = None, subtype: str = None, metadata: Optional[Dict[str, Any]] = None):
         """
         Register an audio data schema.
 

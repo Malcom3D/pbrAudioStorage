@@ -62,7 +62,7 @@ class AudioDataType:
     default_behavior: str = DefaultBehavior.NONE.value
 
     # ---- audio metadata (subset of soundfile / surround / ambisonic) ----
-    absolute_sample_idx: int = None # timeline absolute start position in samples of audio data
+    absolute_sample_idx: int = 0 # timeline absolute start position in samples of audio data
     sample_rate: int = 48000
     bit_depth: int = 32
     subtype: str = "FLOAT"
