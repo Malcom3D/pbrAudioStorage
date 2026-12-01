@@ -41,6 +41,7 @@ class AudioSchema:
     signal_type: str = "float32"            # "float32" | "float64"
     signal_names: List[str] = field(default_factory=list)
     total_samples: int = 0
+    absolute_sample_idx: int = 0
     sample_rate: int = 44100
     bit_depth: int = 32
     subtype: str = "FLOAT"
@@ -62,6 +63,7 @@ class AudioSchema:
             "signal_type": self.signal_type,
             "signal_names": list(self.signal_names),
             "total_samples": int(self.total_samples),
+            "absolute_sample_idx": int(self.absolute_sample_idx),
             "sample_rate": int(self.sample_rate),
             "bit_depth": int(self.bit_depth),
             "subtype": self.subtype,
@@ -76,7 +78,7 @@ class AudioSchema:
         known = {
             "collection", "engine", "objs_type", "track_group",
             "track_names", "signal_type", "signal_names", "total_samples",
-            "sample_rate", "bit_depth", "subtype", "chains",
+            "absolute_sample_idx", "sample_rate", "bit_depth", "subtype", "chains",
             "metadata", "default_behaviors", "default_kinds"
         }
         clean = {k: v for k, v in d.items() if k in known}
