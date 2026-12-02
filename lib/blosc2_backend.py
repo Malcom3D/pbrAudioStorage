@@ -34,6 +34,10 @@ from ..utils.errors import BackendError
 #   _BACKEND_REGISTRY: "weakref.WeakValueDictionary[str, Blosc2Backend]" = weakref.WeakValueDictionary()
 _BACKEND_REGISTRY: Dict[str, "Blosc2Backend"] = {}
 
+# Let a few threads fetch the chunks ahead of decompression (once per process;
+# BLOSC_PREFETCH=4 in the environment does the same)
+blosc2.set_prefetch(2, piece_size=8 << 20)
+
 @dataclass
 class Blosc2Backend:
     """
