@@ -38,6 +38,9 @@ _BACKEND_REGISTRY: Dict[str, "Blosc2Backend"] = {}
 # BLOSC_PREFETCH=4 in the environment does the same)
 blosc2.set_prefetch(2, piece_size=8 << 20)
 
+# Serializes accesses with a sidecar lock file so several processes can safely write concurrently
+os.environ["BLOSC_LOCKING"] = "1"
+
 @dataclass
 class Blosc2Backend:
     """
