@@ -159,7 +159,7 @@ class StorageEngine:
         """
         self._backend.write(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, audio_data=audio_data, sample_start=sample_start, sample_stop=sample_stop, signal_name=signal_name, metadata=metadata)
 
-    def read(self, collection: Optional[str], engine: Optional[str] = None, obj_idx: Optional[int] = None, track_name: Optional[str] = None, signal_name: Optional[str] = None, absolute: bool = False, unprocessed: bool = False) -> np.ndarray:
+    def read(self, collection: Optional[str], engine: Optional[str] = None, obj_idx: Optional[int] = None, track_name: Optional[str] = None, signal_name: Optional[str] = None, absolute: bool = False, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool = False) -> np.ndarray:
         """
         Read audio data from the backend
 
@@ -167,17 +167,17 @@ class StorageEngine:
         If ``unprocessed`` is True, returns raw float32 arrays evaluating the only the AudioDataType.default_behavior, without the signal processing chains.
         """
         if collection is not None and engine is not None and obj_idx is not None and track_name is not None and signal_name is not None:
-            return self._traverse_signal(collection, engine, obj_idx, track_name, signal_name, absolute, unprocessed)
+            return self._traverse_signal(collection, engine, obj_idx, track_name, signal_name, absolute, chunk_start, chunk_stop, unprocessed)
         elif collection is not None and engine is not None and obj_idx is not None and track_name is not None and signal_name is None:
-            return self._traverse_track(collection, engine, obj_idx, track_name, absolute, unprocessed)
+            return self._traverse_track(collection, engine, obj_idx, track_name, absolute, chunk_start, chunk_stop, unprocessed)
         elif collection is not None and engine is not None and obj_idx is not None and track_name is None and signal_name is None:
-            return self._traverse_object(collection, engine, obj_idx, absolute, unprocessed)
+            return self._traverse_object(collection, engine, obj_idx, absolute, chunk_start, chunk_stop, unprocessed)
         elif collection is not None and engine is not None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_engine(collection, engine, absolute, unprocessed)
+            return self._traverse_engine(collection, engine, absolute, chunk_start, chunk_stop, unprocessed)
         elif collection is not None and engine is None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_collection(collection, absolute, unprocessed)
+            return self._traverse_collection(collection, absolute, chunk_start, chunk_stop, unprocessed)
         elif collection is None and engine is None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_scene(absolute, unprocessed)
+            return self._traverse_scene(absolute, chunk_start, chunk_stop, unprocessed)
 
     def _process_audio(self, audio_data: np.ndarray, audio_meta: AudioDataType, unprocessed: bool):
         audio_data = self._apply_behavior(audio_data, audio_meta) if audio_data is not None else None
@@ -187,16 +187,16 @@ class StorageEngine:
             audio_data = self._apply_kinds(audio_data, audio_meta)
         return audio_data
 
-    def _traverse_signal(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: str, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_signal(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: str, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}", signal_name=signal_name)
         signal_idx = audio_meta.id
-        audio_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=signal_idx, absolute=absolute)
+        audio_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=signal_idx, chunk_start, chunk_stop, absolute=absolute)
         parts = [audio_data]
 
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_idx in audio_meta.child_indices:
-                child_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=child_idx, absolute=absolute)
+                child_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=child_idx, chunk_start, chunk_stop, absolute=absolute)
 #                audio_data = np.append(audio_data, child_data, axis=0)
                 parts.append(child_data)
         audio_data = np.concatenate(parts, axis=0)
@@ -204,7 +204,7 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_track(self, collection: str, engine: str, obj_idx: int, track_name: str, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_track(self, collection: str, engine: str, obj_idx: int, track_name: str, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}")
         parts = []
 
@@ -228,7 +228,7 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_object(self, collection: str, engine: str, obj_idx: int, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_object(self, collection: str, engine: str, obj_idx: int, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}")
         parts = []
 
@@ -252,7 +252,7 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_engine(self, collection: str, engine: str, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_engine(self, collection: str, engine: str, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}")
         parts = []
 
@@ -276,7 +276,7 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_collection(self, collection: str, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_collection(self, collection: str, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}")
         parts = []
 
@@ -300,7 +300,7 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_scene(self, absolute: bool, unprocessed: bool) -> np.ndarray:
+    def _traverse_scene(self, absolute: bool, chunk_start: int = None, chunk_stop: int = None, unprocessed: bool) -> np.ndarray:
         # TBD for acoustic render
         audio_meta = self._backend.get_meta(path=f"/{collection}")
         parts = []

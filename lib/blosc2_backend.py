@@ -325,20 +325,32 @@ class Blosc2Backend:
         import gc
         gc.collect()
 
-    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute: bool = False) -> np.ndarray:
+    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute: bool = False, chunk_start: int = None, chunk_stop: int = None) -> np.ndarray:
         """
         Read a signal
+        Engine must read chunked or full audio data
+        Reader must read chunked or full absolute audio data
         """
         track_path = f"/{collection}/{engine}/{obj_idx}/{track_name}"
         track_arr = self._wstore[track_path]
-        audio_data = track_arr[signal_idx]
+#        audio_data = track_arr[signal_idx]
+        if not absolute:
+            chunk_start = 0 if chunk_start is None else max(0, chunk_start)
+            chunk_stop = track_arr.shape[1] if chunk_stop is None else min(track_arr.shape[1], chunk_stop)
+            audio_data= track_arr[signal_idx, chunk_start:chunk_stop]
+            return audio_data.reshape(1,-1)
         if absolute:
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
-            abs_data_length = track_meta.absolute_sample_idx + audio_data.shape[0]
-            abs_audio_data = np.zeros((abs_data_length,), dtype=np.float32)
-            abs_audio_data[absolute_sample_idx:abs_data_length] = audio_data
+            abs_data_length = track_meta.absolute_sample_idx + track_arr.shape[1]
+            chunk_start = 0 if chunk_start is None else max(0, chunk_start)
+            chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
+            abs_audio_data = np.zeros((chunk_stop-chunk_start), dtype=np.float32)
+            if chunk_stop <= track_meta.absolute_sample_idx.
+                return abs_audio_data
+            data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
+            data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
+            abs_audio_data[chunk_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
             return abs_audio_data.reshape(1,-1)
-        return audio_data.reshape(1,-1)
 
     def get_child(self, paths: List[str] = ['/']) -> List[str]:
         for path in paths:
