@@ -16,6 +16,7 @@
 # along with pbrAudio.  If not, see <https://www.gnu.org/licenses/>.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+"""
 Timeline model for pbrAudioStorage.
 
 The timeline is a *view* over AudioDataType/AudioSchema metadata:
