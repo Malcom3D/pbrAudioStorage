@@ -348,7 +348,7 @@ class Blosc2Backend:
             chunk_start = 0 if chunk_start is None else max(0, chunk_start)
             chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
             abs_audio_data = np.zeros((chunk_stop-chunk_start), dtype=np.float32)
-            if chunk_stop <= track_meta.absolute_sample_idx.
+            if chunk_stop <= track_meta.absolute_sample_idx:
                 return abs_audio_data
             data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
