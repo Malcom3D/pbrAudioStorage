@@ -43,7 +43,7 @@ class TimelineSnapshot:
     markers: List[TimelineMarker]
     selected_clip_id: Optional[str] = None
     solo_tracks: List[str] = field(default_factory=list)
-    muted_tracks: List[str]] = field(default_factory=list)
+    muted_tracks: List[str] = field(default_factory=list)
 
 class TimelineIndex:
     """
