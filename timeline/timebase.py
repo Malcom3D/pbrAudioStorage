@@ -214,7 +214,7 @@ class Timebase:
             )
 
         span = bar - current_bar
-        current current_sample += int(round(self._bars_to_samples(span, active_sig, active_tempo)))
+        current_sample += int(round(self._bars_to_samples(span, active_sig, active_tempo)))
         return current_sample
 
     # ------------------------------------------------------------------
