@@ -190,13 +190,13 @@ class StorageEngine:
     def _traverse_signal(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: str, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}", signal_name=signal_name)
         signal_idx = audio_meta.id
-        audio_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=signal_idx, chunk_start, chunk_stop, absolute=absolute)
+        audio_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=signal_idx, chunk_start=chunk_start, chunk_stop=chunk_stop, absolute=absolute)
         parts = [audio_data]
 
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_idx in audio_meta.child_indices:
-                child_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=child_idx, chunk_start, chunk_stop, absolute=absolute)
+                child_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=child_idx, chunk_start=chunk_start, chunk_stop=chunk_stop, absolute=absolute)
 #                audio_data = np.append(audio_data, child_data, axis=0)
                 parts.append(child_data)
         audio_data = np.concatenate(parts, axis=0)
