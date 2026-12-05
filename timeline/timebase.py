@@ -139,7 +139,7 @@ class Timebase:
             if bars_span < 0:
                 raise StorageError(f"Timebase: non-monotonic tempo/signature change at bar {next_bar}")
 
-            samples_span = = self._bars_to_samples(bars_span, sig, tempo)
+            samples_span = self._bars_to_samples(bars_span, sig, tempo)
 
             current_sample += int(round(samples_span))
             current_bar = next_bar
