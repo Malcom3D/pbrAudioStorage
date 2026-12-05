@@ -49,7 +49,7 @@ class TimelineLane:
         self.clips = [c for c in self.clips if c.clip_id != clip_id]
         return len(self.clips) != before
 
-    def get_clip(self, clip_id_id: str) -> Optional[TimelineClip]:
+    def get_clip(self, clip_id: str) -> Optional[TimelineClip]:
         for c in self.clips:
             if c.clip_id == clip_id:
                 return c

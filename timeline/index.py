@@ -251,11 +251,30 @@ class TimelineIndex:
     def get_clip(self, clip_id: str) -> Optional[TimelineClip]:
         return self._clips.get(clip_id)
 
-    def get_marker(self, marker_id: str) -> Optional[TimelineMarker]:
-        return self._markers.get(marker_id)
+    def get_clip_owner(self, clip_id: str) -> Optional[Tuple["TimelineTrack", "TimelineLane"]]:
+        """Return (track, lane) for a clip; or None if not found."""
+        for track in self._tracks.values():
+            for lane in track.lanes:
+                if lane.get_clip(clip_id) is not None:
+                    return track, lane
+        return None
 
-    def find_track(self, collection: str, engine: str, obj_idx: int, track_name: str) -> Optional[TimelineTrack]:
-        return self._tracks.get(self._make_track_id(collection, engine, obj_idx, track_name))
+    def clips_at(self, sample: int) -> List[Tuple["TimelineTrack", "TimelineLane", "TimelineClip"]]:
+        """Every (track, lane, clip) whose range contains `sample`."""
+        out = []
+        for track in self._tracks.values():
+            for lane in track.lanes:
+                for clip in lane.clips:
+                    if clip.contains(sample):
+                        out.append((track, lane, clip))
+        return out
+
+    def clips_in_time_range(self, start: int, stop: int) -> List["TimelineClip"]:
+        out = []
+        for track in self._tracks.values():
+            for lane in track.lanes:
+                out.extend(lane.clips_in_range(start, stop))
+        return out
 
     def clips_in_range(self, start: int, stop: int) -> List[Tuple[TimelineTrack, TimelineLane, TimelineClip]]:
         """All clips from all tracks whose timeline range intersects [start, stop)."""
@@ -264,6 +283,12 @@ class TimelineIndex:
             for lane, clip in track.clips_in_range(start, stop):
                 out.append((track, lane, clip))
         return out
+
+    def get_marker(self, marker_id: str) -> Optional[TimelineMarker]:
+        return self._markers.get(marker_id)
+
+    def find_track(self, collection: str, engine: str, obj_idx: int, track_name: str) -> Optional[TimelineTrack]:
+        return self._tracks.get(self._make_track_id(collection, engine, obj_idx, track_name))
 
     def markers_in_range(self, start: int, stop: int) -> List[TimelineMarker]:
         return [m for m in self._markers.values() if m.overlaps(start, stop)]
@@ -319,6 +344,10 @@ class TimelineIndex:
                 raise StorageError(f"unknown track {new_track_id!r}")
             self._ensure_lane(new_track, new_lane_index or 0).add_clip(clip)
 
+    def contains_range(self, start: int, stop: int) -> bool:
+        """True iff the clip covers [start, stop) entirely."""
+        return self.start_sample <= start and stop <= self.end_sample
+
     def trim_clip(self, clip_id: str, new_start_sample: Optional[int] = None, new_length_samples: Optional[int] = None, new_offset_samples: Optional[int] = None) -> None:
         """
         Adjust a clip's timeline span. Does not touch audio on disk — only
@@ -334,7 +363,7 @@ class TimelineIndex:
         if new_start_sample is not None:
             delta = int(new_start_sample) - clip.start_sample
             clip.start_sample = max(0, int(new_start_sample))
-            clip.offset_samples = max(0, clip.offset_samples - delta)
+            clip.offset_samples = max(0, clip.offset_samples + delta)
         if new_length_samples is not None:
             clip.length_samples = max(1, int(new_length_samples))
 
@@ -445,10 +474,31 @@ class TimelineIndex:
             raise StorageError(f"select: unknown clip {clip_id!r}")
         self._selected_clip_id = clip_id
 
+    def arrange_view(self, start_sample: int, stop_sample: int) -> "ArrangeView":
+        """
+        Build a frozen `ArrangeView` for GUI rendering.
+
+        Unlike `snapshot()`, which returns a live-reference object, this
+        returns a fully self-contained dataclass — safe to pass between
+        threads and safe to serialize with ``.to_dict()``.
+        """
+        from .view import build_arrange_view
+        selected = []
+        if self._selected_clip_id is not None:
+            selected = [self._selected_clip_id]
+        return build_arrange_view(
+            tracks=list(self._tracks.values()),
+            markers=list(self._markers.values()),
+            timebase=self.timebase,
+            viewport_start=int(start_sample),
+            viewport_stop=int(stop_sample),
+            selected_clip_ids=selected
+        )
+
     # ------------------------------------------------------------------
     # Storage bridge
     # ------------------------------------------------------------------
-    def read_range(self, start_sample: int, stop_sample: int, solo: bool = True, include_gain: bool = True) -> List[Tuple[str, Any, int]]:
+    def read_range(self, start_sample: int, stop_sample: int, solo: bool = True, include_gain: bool = True) -> List[Tuple[str, Any, float]]:
         """
         Return the audio slice of every non-muted track for a viewport.
 
@@ -460,76 +510,107 @@ class TimelineIndex:
         cross-clip mixing — the caller is expected to sum these into a
         master bus (or route them per-track).
         """
+        from .render import render_track
         viewport_len = max(1, int(stop_sample) - int(start_sample))
         out: List[Tuple[str, Any, float]] = []
-
-        any_solo = any(t.solo for t in self._tracks.values())
+        any_solo = any(t.solo for t in self._tracks.values()) if solo else False
 
         for track in self._tracks.values():
             if track.muted:
                 continue
-            if any_solo and solo and not track.solo:
+            if any_solo and not track.solo:
                 continue
-
-            # Sum every clip on the track that intersects the viewport.
-            track_buffer = np.zeros((1, viewport_len), dtype=np.float32)
-            has_audio = False
-
-            for lane, clip in track.iter_clips():
-                if not clip.overlaps(start_sample, stop_sample):
-                    continue
-
-                spec = clip.read_spec(start_sample, stop_sample)
-                if spec is None:
-                    continue
-                coll, engine, obj_idx, track_name, signal_name, src_ss, src_es = spec
-
-                try:
-                    audio = self._storage.read(collection=coll, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_name=signal_name, absolute=False, chunk_start=int(src_ss), chunk_stop=int(src_es))
-                except Exception:
-                    continue
-
-                if audio is None or audio.size == 0:
-                    continue
-                audio = np.ascontiguousarray(audio, dtype=np.float32)
-                if audio.ndim == 1:
-                    audio = audio.reshape(1, -1)
-
-                # Where does the clip actually land in the viewport?
-                clip_view = clip.visible_range(start_sample, stop_sample)
-                if clip_view is None:
-                    continue
-                rel_start, rel_stop, _ = clip_view
-
-                n = min(audio.shape[1], rel_stop - rel_start)
-                if n <= 0:
-                    continue
-
-                dst = track_buffer[:, rel_start:rel_start + n]
-                src = audio[:, :n]
-
-                # Per-clip gain + fades.
-                if include_gain and (clip.gain_db != 0.0 or clip.fade_in_samples > 0 or clip.fade_out_samples > 0):
-                    gain_lin = float(10.0 ** (clip.gain_db / 20.0))
-                    env = np.ones((1, n), dtype=np.float32)
-
-                    if clip.fade_in_samples > 0:
-                        fi = min(clip.fade_in_samples, n)
-                        env[:, :fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)
-
-                    if clip.fade_out_samples > 0:
-                        fo = min(clip.fade_out_samples, n)
-                        env[:, n - fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)
-
-                    src = src * (gain_lin * env)
-
-                dst += src
-                has_audio = True
-
-            if has_audio:
-                track_gain = float(track.gain_db) if include_gain else 0.0
-                out.append((track.track_id, track_buffer, track_gain))
+            buf = render_track(self._storage, track, start_sample, stop_sample, respect_mute_solo=True)
+            if buf.shape[1] != viewport_len:
+                continue
+            gain = float(track.gain_db) if include_gain else 0.0
+            out.append((track.track_id, buf, gain))
         return out
+
+#        viewport_len = max(1, int(stop_sample) - int(start_sample))
+#        out: List[Tuple[str, Any, float]] = []
+#
+#        any_solo = any(t.solo for t in self._tracks.values())
+#
+#        for track in self._tracks.values():
+#            if track.muted:
+#                continue
+#            if any_solo and solo and not track.solo:
+#                continue
+#
+#            # Sum every clip on the track that intersects the viewport.
+#            track_buffer = np.zeros((1, viewport_len), dtype=np.float32)
+#            has_audio = False
+#
+#            for lane, clip in track.iter_clips():
+#                if not clip.overlaps(start_sample, stop_sample):
+#                    continue
+#
+#                spec = clip.read_spec(start_sample, stop_sample)
+#                if spec is None:
+#                    continue
+#                coll, engine, obj_idx, track_name, signal_name, src_ss, src_es = spec
+#
+#                try:
+#                    audio = self._storage.read(collection=coll, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_name=signal_name, absolute=False, chunk_start=int(src_ss), chunk_stop=int(src_es))
+#                except Exception:
+#                    continue
+#
+#                if audio is None or audio.size == 0:
+#                    continue
+#                audio = np.ascontiguousarray(audio, dtype=np.float32)
+#                if audio.ndim == 1:
+#                    audio = audio.reshape(1, -1)
+#
+#                # Where does the clip actually land in the viewport?
+#                clip_view = clip.visible_range(start_sample, stop_sample)
+#                if clip_view is None:
+#                    continue
+#                rel_start, rel_stop, _ = clip_view
+#
+#                n = min(audio.shape[1], rel_stop - rel_start)
+#                if n <= 0:
+#                    continue
+#
+#                dst = track_buffer[:, rel_start:rel_start + n]
+#                src = audio[:, :n]
+#
+#                # Per-clip gain + fades.
+#                if include_gain and (clip.gain_db != 0.0 or clip.fade_in_samples > 0 or clip.fade_out_samples > 0):
+#                    gain_lin = float(10.0 ** (clip.gain_db / 20.0))
+#                    env = np.ones((1, n), dtype=np.float32)
+#
+#                    if clip.fade_in_samples > 0:
+#                        fi = min(clip.fade_in_samples, n)
+#                        env[:, :fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)
+#
+#                    if clip.fade_out_samples > 0:
+#                        fo = min(clip.fade_out_samples, n)
+#                        env[:, n - fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)
+#
+#                    src = src * (gain_lin * env)
+#
+#                dst += src
+#                has_audio = True
+#
+#            if has_audio:
+#                track_gain = float(track.gain_db) if include_gain else 0.0
+#                out.append((track.track_id, track_buffer, track_gain))
+#        return out
+
+    def mixdown(self, start_sample: int, stop_sample: int, routing: Optional["RoutingGraph"] = None) -> np.ndarray:
+        """
+        Render [start_sample, stop_sample) through the routing graph.
+        """
+        from .edit_mixdown import render_routing
+        from .routing import RoutingGraph
+        if routing is None:
+            # Fallback: implicit stereo master, all tracks direct.
+            routing = RoutingGraph()
+            routing.add_bus(Bus(bus_id="master", name="Master", destination=None))
+            for t in self._tracks.values():
+                routing.set_track_output(t.track_id, "master")
+        return render_routing(storage_engine=self._storage, tracks=list(self._tracks.values()), routing=routing, start=start_sample, stop=stop_sample)
 
     # ------------------------------------------------------------------
     # Persistence (opt-in)
@@ -565,7 +646,7 @@ class TimelineIndex:
         tb = data.get("timebase") or {}
         tempo_map = [TempoMarker(
             bpm=float(t.get("bpm", 120.0)),
-            at_bar=floatfloat(t.get("at_bar", 0.0)),
+            at_bar=float(t.get("at_bar", 0.0)),
             ramp_to_bpm=t.get("ramp_to_bpm"),
         ) for t in (tb.get("tempo_map") or [])]
         sig_map = [TimeSignature(

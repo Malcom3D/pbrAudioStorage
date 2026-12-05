@@ -40,6 +40,14 @@ from .marker import TimelineMarker, MarkerKind
 from .track import TimelineTrack
 from .lane import TimelineLane
 from .index import TimelineIndex, TimelineSnapshot
+from .grid import GridSpec, GridSnapper, GridKind
+from .range_select import Selection, SelectionKind
+from .routing import Bus, RoutingGraph
+from .view import ArrangeView, ViewClip, ViewTrack, ViewLane, ViewMarker, build_arrange_view
+from .render import render_clip, render_track, mix_to_buffer
+from .edit import TimelineCommand, AddClipCommand, RemoveClipCommand, MoveClipCommand, TrimClipCommand, SplitClipCommand, SetTrackPropertyCommand, AddMarkerCommand, RemoveMarkerCommand, SetTempoMapCommand, EditTransaction, UndoStack
+from .take import iter_active_clips, flatten_track
+from .persist import build_overlay_diff, apply_overlay_diff
 
 __all__ = [
     "Timebase",
@@ -58,4 +66,36 @@ __all__ = [
     "TimelineLane",
     "TimelineIndex",
     "TimelineSnapshot",
+    "GridSpec",
+    "GridSnapper",
+    "GridKind",
+    "Selection",
+    "SelectionKind",
+    "Bus",
+    "RoutingGraph",
+    "ArrangeView",
+    "ViewClip",
+    "ViewTrack",
+    "ViewLane",
+    "ViewMarker",
+    "build_arrange_view",
+    "render_clip",
+    "render_track",
+    "mix_to_buffer",
+    "TimelineCommand",
+    "AddClipCommand",
+    "RemoveClipCommand",
+    "MoveClipCommand",
+    "TrimClipCommand",
+    "SplitClipCommand",
+    "SetTrackPropertyCommand",
+    "AddMarkerCommand",
+    "RemoveMarkerCommand",
+    "SetTempoMapCommand",
+    "EditTransaction",
+    "UndoStack",
+    "iter_active_clips",
+    "flatten_track",
+    "build_overlay_diff",
+    "apply_overlay_diff",
 ]

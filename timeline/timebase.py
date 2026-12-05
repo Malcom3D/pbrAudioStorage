@@ -111,21 +111,24 @@ class Timebase:
         """
         resolved: List[TempoMarker] = []
 
+        # First, always resolve bar=0 markers.
+        base_tempo = self._tempo_map[0]
+        resolved.append(TempoMarker(bpm=base_tempo.bpm, at_bar=base_tempo.at_bar, at_sample=0, ramp_to_bpm=base_tempo.ramp_to_bpm))
+
         # The signature map and tempo map both change at bar boundaries,
         # so we walk them together.
-        tempo = self._tempo_map[0]
-        sig = self._sig_map[0]
-
         current_sample = 0
         current_bar = 0.0
+        current_tempo = base_tempo
+        current_sig = self._sig_map[0]
 
-        tempo_idx = 0
-        sig_idx = 0
+        tempo_idx = 1
+        sig_idx = 1
 
         while tempo_idx < len(self._tempo_map) or sig_idx < len(self._sig_map):
             # Find the next "event" bar.
-            next_tempo_bar = (self._tempo_map[tempo_idx + 1].at_bar if tempo_idx + 1 < len(self._tempo_map) else float("inf"))
-            next_sig_bar = (self._sig_map[sig_idx + 1].at_bar if sig_idx + 1 < len(self._sig_map) else float("inf"))
+            next_tempo_bar = (self._tempo_map[tempo_idx].at_bar if tempo_idx < len(self._tempo_map) else float("inf"))
+            next_sig_bar = (self._sig_map[sig_idx].at_bar if sig_idx < len(self._sig_map) else float("inf"))
             next_bar = min(next_tempo_bar, next_sig_bar)
 
             # Advance to the next event, using the *current* tempo and
@@ -138,33 +141,37 @@ class Timebase:
             bars_span = next_bar - current_bar
             if bars_span < 0:
                 raise StorageError(f"Timebase: non-monotonic tempo/signature change at bar {next_bar}")
-
-            samples_span = self._bars_to_samples(bars_span, sig, tempo)
-
-            current_sample += int(round(samples_span))
+            current_sample += int(round(self._bars_to_samples(bars_span, current_sig, current_tempo)))
             current_bar = next_bar
 
-            if next_tempo_bar == next_bar:
-                tempo_idx += 1
-                tempo = self._tempo_map[tempo_idx]
-                resolved.append(TempoMarker(bpm=tempo.bpm, at_bar=tempo.at_bar, at_sample=current_sample, ramp_to_bpm=tempo.ramp_to_bpm))
-            if next_sig_bar == next_bar:
-                sig_idx += 1
-                sig = self._sig_map[sig_idx]
-                self._sig_map[sig_idx] = TimeSignature(numerator=sig.numerator, denominator=sig.denominator, at_bar=sig.at_bar, at_sample=current_sample)
+#            samples_span = self._bars_to_samples(bars_span, sig, tempo)
 
-        # Rebuild the tempo map with resolved samples.
-        final_tempo_map: List[TempoMarker] = []
-        for t in self._tempo_map:
-            if t.at_sample is None:
-                if t.at_bar == 0.0:
-                    final_tempo_map.append(TempoMarker(bpm=t.bpm, at_bar=t.at_bar, at_sample=0, ramp_to_bpm=t.ramp_to_bpm))
-                else:
-                    sample = self._bar_to_sample(t.at_bar, final_tempo_map)
-                    final_tempo_map.append(TempoMarker(bpm=t.bpm, at_bar=t.at_bar, at_sample=sample, ramp_to_bpm=t.ramp_to_bpm))
-            else:
-                final_tempo_map.append(t)
-        self._tempo_map = final_tempo_map
+            if next_tempo_bar == next_bar:
+                t = self._tempo_map[tempo_idx]
+                resolved.append(TempoMarker(bpm=t.bpm, at_bar=t.at_bar, at_sample=current_sample, ramp_to_bpm=t.ramp_to_bpm))
+                current_tempo = t
+                tempo_idx += 1
+            if next_sig_bar == next_bar:
+                s = self._sig_map[sig_idx]
+                self._sig_map[sig_idx] = TimeSignature(numerator=s.numerator, denominator=s.denominator, at_bar=s.at_bar, at_sample=current_sample)
+                current_sig = self._sig_map[sig_idx]
+                sig_idx += 1
+
+        self._tempo_map = resolved
+
+#        # Rebuild the tempo map with resolved samples.
+#        final_tempo_map: List[TempoMarker] = []
+##        for t in self._tempo_map:
+#        for t in resolved:
+#            if t.at_sample is None:
+#                if t.at_bar == 0.0:
+#                    final_tempo_map.append(TempoMarker(bpm=t.bpm, at_bar=t.at_bar, at_sample=0, ramp_to_bpm=t.ramp_to_bpm))
+#                else:
+#                    sample = self._bar_to_sample(t.at_bar, final_tempo_map)
+#                    final_tempo_map.append(TempoMarker(bpm=t.bpm, at_bar=t.at_bar, at_sample=sample, ramp_to_bpm=t.ramp_to_bpm))
+#            else:
+#                final_tempo_map.append(t)
+#        self._tempo_map = final_tempo_map
 
         # Resolve any signature not yet resolved.
         for i, s in enumerate(self._sig_map):
