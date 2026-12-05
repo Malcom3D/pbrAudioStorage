@@ -506,7 +506,7 @@ class TimelineIndex:
                     continue
 
                 dst = track_buffer[:, rel_start:rel_start + n]
-                src = = audio[:, :n]
+                src = audio[:, :n]
 
                 # Per-clip gain + fades.
                 if include_gain and (clip.gain_db != 0.0 or clip.fade_in_samples > 0 or clip.fade_out_samples > 0):
