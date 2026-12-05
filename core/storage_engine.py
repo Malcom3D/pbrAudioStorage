@@ -211,7 +211,7 @@ class StorageEngine:
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_signal(collection, engine, obj_idx, track_name, child_name, absolute, unprocessed)
+                child_data = self._traverse_signal(collection, engine, obj_idx, track_name, child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
             audio_data = np.concatenate(parts, axis=0)
@@ -235,7 +235,7 @@ class StorageEngine:
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_track(collection, engine, obj_idx, child_name, absolute, unprocessed)
+                child_data = self._traverse_track(collection, engine, obj_idx, child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
             audio_data = np.concatenate(parts, axis=0)
@@ -259,7 +259,7 @@ class StorageEngine:
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_index in audio_meta.child_indices:
-                child_data = self._traverse_object(collection, engine, child_index, absolute, unprocessed)
+                child_data = self._traverse_object(collection, engine, child_index, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
             audio_data = np.concatenate(parts, axis=0)
@@ -283,7 +283,7 @@ class StorageEngine:
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_engine(collection, child_name, absolute, unprocessed)
+                child_data = self._traverse_engine(collection, child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
             audio_data = np.concatenate(parts, axis=0)
@@ -308,7 +308,7 @@ class StorageEngine:
         # check for signal childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_collection(child_name, absolute, unprocessed)
+                child_data = self._traverse_collection(child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
             audio_data = np.concatenate(parts, axis=0)
