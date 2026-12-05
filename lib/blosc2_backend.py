@@ -462,3 +462,32 @@ class Blosc2Backend:
         self._wstore[path] = track_arr
         return updated
 
+    def set_signal_start_sample(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute_sample_idx: int) -> bool:
+        """
+        Update one signal's ``absolute_sample_idx`` in-place.
+
+        Signal metadata lives in ``track_arr.attrs['signals']`` — a plain
+        list of dicts — so this is a shallow mutation of one element
+        followed by a track-node writeback.
+        """
+        path = f"/{collection}/{engine}/{obj_idx}/{track_name}"
+        if path not in self._wstore:
+            raise BackendError(f"Node {path} not materialized")
+
+        try:
+            track_arr = self._wstore[path]
+            signals_meta = list(track_arr.attrs.get("signals", []))
+            if signal_idx < 0 or signal_idx >= len(signals_meta):
+                raise BackendError(f"signal_idx {signal_idx} out of range for {path} {len(signals_meta)} signals)")
+
+            sig = AudioDataType.from_dict(signals_meta[signal_idx])
+            sig.absolute_sample_idx = int(absolute_sample_idx)
+            signals_meta[signal_idx] = sig.to_dict()
+
+            track_arr.attrs["signals"] = signals_meta
+            self._wstore[path] = track_arr
+            return True
+        except BackendError:
+            raise
+        except Exception as e:
+            raise BackendError(f"set_signal_start_sample failed: {e}") from e

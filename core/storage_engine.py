@@ -20,7 +20,7 @@ import os
 import blosc2
 import numpy as np
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Type
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Iterable
 
 from ..lib.schema import AudioSchema
 from ..lib.audio_data_type import AudioDataType, DataTypeKind, DefaultBehavior
@@ -28,6 +28,8 @@ from ..lib.blosc2_backend import Blosc2Backend
 from ..lib.zarr_backend import ZarrBackend
 
 from ..utils.errors import StorageError
+
+from ..timeline import TimelineIndex
 
 from ..dag.dag_builder import DagBuilder
 from ..dag.dag_evaluator import DagEvaluator, Props
@@ -620,6 +622,40 @@ class StorageEngine:
         if out.ndim == 1:
             out = out.reshape(1, -1)
         return out.astype(np.float32, copy=False)
+
+    # ------------------------------------------------------------------
+    # Timeline
+    # ------------------------------------------------------------------
+    def open_timeline(self, collection_filter: Optional[Iterable[str]] = None, engine_filter: Optional[Iterable[str]] = None) -> "TimelineIndex":
+        """
+        Build (and discover) a TimelineIndex rooted at this engine's
+        backend. Idempotent: a second call rebuilds from the current
+        storage metadata.
+
+        The GUI owns the returned index and mutates it; it can call
+        ``index.flush()`` when ready to persist edits back.
+        """
+        config = self.entity_manager.get("config")
+
+        fps = config.system.fps
+        fps_base = config.system.fps_base
+        subframes = config.system.subframes
+        sfps = (fps / fps_base) * subframes
+        sample_rate = int(config.system.sample_rate)
+        total_frames = int(config.system.total_frames or 0)
+        total_samples = int(total_frames * sample_rate / sfps) if total_frames else 0
+
+        idx = TimelineIndex(
+            storage_engine=self,
+            sample_rate=sample_rate,
+            sfps=sfps,
+            total_samples=total_samples,
+            collection_filter=collection_filter,
+            engine_filter=engine_filter,
+        )
+        idx.discover()
+        return idx
+
 
     # ------------------------------------------------------------------
     # Metadata-only helpers (used by postProcess and similar tools)
