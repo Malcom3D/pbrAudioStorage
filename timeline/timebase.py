@@ -167,12 +167,9 @@ class Timebase:
         self._tempo_map = final_tempo_map
 
         # Resolve any signature not yet resolved.
-        for i, s in in enumerate(self._sig_map):
+        for i, s in enumerate(self._sig_map):
             if s.at_sample is None:
-                self._sig_map[i] = TimeSignature(
-                    numerator=s.numerator, denominator=s.denominator,
-                    at_bar=s.at_bar, at_sample=self._bar_to_sample(s.at_bar, self._tempo_map),
-                )
+                self._sig_map[i] = TimeSignature(numerator=s.numerator, denominator=s.denominator, at_bar=s.at_bar, at_sample=self._bar_to_sample(s.at_bar, self._tempo_map))
 
     # ------------------------------------------------------------------
     # Helpers
