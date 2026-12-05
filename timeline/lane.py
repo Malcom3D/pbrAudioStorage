@@ -46,7 +46,7 @@ class TimelineLane:
 
     def remove_clip(self, clip_id: str) -> bool:
         before = len(self.clips)
-        self.clips = [c for c in self.clips if c c.clip_id != clip_id]
+        self.clips = [c for c in self.clips if c.clip_id != clip_id]
         return len(self.clips) != before
 
     def get_clip(self, clip_id_id: str) -> Optional[TimelineClip]:
