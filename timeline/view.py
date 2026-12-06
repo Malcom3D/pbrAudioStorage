@@ -222,7 +222,7 @@ def build_arrange_view(tracks: List[Any], markers: List[Any], timebase: Timebase
 
     # --- tracks ------------------------------------------------------
     view_tracks: List[ViewTrack] = []
-       for t in tracks:
+    for t in tracks:
         view_lanes: List[ViewLane] = []
         for lane in sorted(t.lanes, key=lambda l: l.index):
             vclips: List[ViewClip] = []
