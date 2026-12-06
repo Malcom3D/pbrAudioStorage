@@ -325,7 +325,7 @@ def _clip_to_dict(clip: TimelineClip) -> Dict[str, Any]:
         "metadata": dict(clip.metadata),
     }
 
-def _dict_to_clip(d: Dict Dict[str, Any]) -> TimelineClip:
+def _dict_to_clip(d: Dict[str, Any]) -> TimelineClip:
     return TimelineClip(
         clip_id=d["clip_id"],
         kind=_enum_clip_kind(d["kind"]),
