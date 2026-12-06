@@ -105,9 +105,10 @@ class Blosc2Backend:
                 return
         self._wstore.attrs['metadata'] += [schema_dict]
 
-    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, absolute_sample_idx: int = 0) -> None:
+    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str) -> None:
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
+        absolute_sample_idx = schema.absolute_sample_idx
         total_samples = int(schema.total_samples)
 
         np_dtype = np.float32 if schema.signal_type == "float32" else np.float64
@@ -340,7 +341,7 @@ class Blosc2Backend:
         if not absolute:
             chunk_start = 0 if chunk_start is None else max(0, chunk_start)
             chunk_stop = track_arr.shape[1] if chunk_stop is None else min(track_arr.shape[1], chunk_stop)
-            audio_data= track_arr[signal_idx, chunk_start:chunk_stop]
+            audio_data = track_arr[signal_idx, chunk_start:chunk_stop]
             return audio_data.reshape(1,-1)
         if absolute:
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
@@ -349,7 +350,7 @@ class Blosc2Backend:
             chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
             abs_audio_data = np.zeros((chunk_stop-chunk_start), dtype=np.float32)
             if chunk_stop <= track_meta.absolute_sample_idx:
-                return abs_audio_data
+                return abs_audio_data.reshape(1,-1)
             data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
             abs_audio_data[chunk_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
@@ -476,7 +477,7 @@ class Blosc2Backend:
 
         try:
             track_arr = self._wstore[path]
-            signals_meta = list(track_arr.attrs.get("signals", []))
+            signals_meta = track_arr.attrs["signals"]
             if signal_idx < 0 or signal_idx >= len(signals_meta):
                 raise BackendError(f"signal_idx {signal_idx} out of range for {path} {len(signals_meta)} signals)")
 
