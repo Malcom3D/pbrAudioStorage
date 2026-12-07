@@ -344,8 +344,9 @@ class Blosc2Backend:
             audio_data = track_arr[signal_idx, chunk_start:chunk_stop]
             return audio_data.reshape(1,-1)
         if absolute:
+            schema = self.get_schema(collection, engine)
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
-            abs_data_length = track_meta.absolute_sample_idx + track_arr.shape[1]
+            abs_data_length = track_meta.absolute_sample_idx + schema.total_samples
 
             abs_start = 0 if chunk_start is None else max(0, chunk_start)
             abs_audio_data = np.zeros((abs_data_length-abs_start), dtype=np.float32)
