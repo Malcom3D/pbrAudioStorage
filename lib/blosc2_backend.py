@@ -109,7 +109,6 @@ class Blosc2Backend:
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
         absolute_sample_idx = schema.absolute_sample_idx
-        debug_print('absolute_sample_idx:', absolute_sample_idx)
         total_samples = int(schema.total_samples)
 
         np_dtype = np.float32 if schema.signal_type == "float32" else np.float64
@@ -414,9 +413,7 @@ class Blosc2Backend:
             if schema['collection'] == collection and schema['engine'] == engine:
                 return AudioSchema.from_dict(schema)
 
-    def set_chains(self, collection: str, engine: str, obj_idx: int,
-                   track_name: str, chains: Optional[Dict[str, Any]],
-                   signal_names: Optional[List[str]] = None) -> int:
+    def set_chains(self, collection: str, engine: str, obj_idx: int, track_name: str, chains: Optional[Dict[str, Any]], signal_names: Optional[List[str]] = None) -> int:
         """
         Attach or clear `chains` on a track's signals (or the track itself
         if there are no signals).
@@ -438,7 +435,7 @@ class Blosc2Backend:
         track_meta = AudioDataType.from_dict(track_arr.attrs['track'])
 
         # Signal-level metadata
-        signals_meta_raw = list(track_arr.attrs.get('signals', []))
+        signals_meta_raw = track_arr.attrs['signals']
 
         if not signals_meta_raw:
             # No signals: apply to the track node itself.
@@ -456,8 +453,8 @@ class Blosc2Backend:
                 signals_meta_raw[i] = sig_dt.to_dict()
                 updated += 1
 
-        # Also mirror onto the track node for traversal-time discovery.
-        track_meta.chains = chains
+#        # Also mirror onto the track node for traversal-time discovery.
+#        track_meta.chains = chains
         track_arr.attrs['track'] = track_meta.to_dict()
         track_arr.attrs['signals'] = signals_meta_raw
 
