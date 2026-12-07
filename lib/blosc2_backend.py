@@ -346,13 +346,19 @@ class Blosc2Backend:
         if absolute:
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
             abs_data_length = track_meta.absolute_sample_idx + track_arr.shape[1]
-            chunk_start = 0 if chunk_start is None else max(0, chunk_start)
-            chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
-            abs_audio_data = np.zeros((chunk_stop-chunk_start), dtype=np.float32)
-            if chunk_stop <= track_meta.absolute_sample_idx:
+
+            abs_start = 0 if chunk_start is None else max(0, chunk_start)
+            abs_audio_data = np.zeros((abs_data_length-abs_start), dtype=np.float32)
+
+            if chunk_stop is not None and chunk_stop <= track_meta.absolute_sample_idx:
                 return abs_audio_data.reshape(1,-1)
+
+            chunk_start = track_meta.absolute_sample_idx if chunk_start is None else max(track_meta.absolute_sample_idx, chunk_start)
+            chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
+             
             data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
+
             abs_audio_data[chunk_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
             return abs_audio_data.reshape(1,-1)
 
