@@ -109,6 +109,7 @@ class Blosc2Backend:
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
         absolute_sample_idx = schema.absolute_sample_idx
+        debug_print('absolute_sample_idx:', absolute_sample_idx)
         total_samples = int(schema.total_samples)
 
         np_dtype = np.float32 if schema.signal_type == "float32" else np.float64
