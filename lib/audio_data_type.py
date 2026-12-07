@@ -91,7 +91,7 @@ class AudioDataType:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AudioDataType":
         known = {
-            "name", "id", "data_type", "default_behavior", "start_frame", "start_sample",
+            "name", "id", "data_type", "default_behavior", "start_frame", "start_sample", "absolute_sample_idx",
             "sample_rate", "bit_depth", "subtype", "channels", "track_group",
             "surround_type", "ambisonic_order", "layout",
             "child_indices", "child_names", "chains", "metadata",
