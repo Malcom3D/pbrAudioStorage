@@ -219,7 +219,7 @@ class StorageEngine:
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
-            audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx
+            audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx if absolute else self.total_samples
             audio_data = np.zeros((1, audio_data_lenght), dtype=np.float32)
 #                if 'audio_data' in locals():
 #                    audio_data = np.append(audio_data, child_data, axis=0)
