@@ -210,7 +210,7 @@ class StorageEngine:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}")
         parts = []
 
-        # check for signal childs
+        # check for track childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
                 child_data = self._traverse_signal(collection, engine, obj_idx, track_name, child_name, absolute, chunk_start, chunk_stop, unprocessed)
@@ -235,7 +235,7 @@ class StorageEngine:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}")
         parts = []
 
-        # check for signal childs
+        # check for object childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
                 child_data = self._traverse_track(collection, engine, obj_idx, child_name, absolute, chunk_start, chunk_stop, unprocessed)
@@ -244,7 +244,8 @@ class StorageEngine:
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
-            audio_data = np.zeros((1, self.total_samples), dtype=np.float32)
+            audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx if absolute else self.total_samples
+            audio_data = np.zeros((1, audio_data_lenght), dtype=np.float32)
 #                if 'audio_data' in locals():
 #                    audio_data = np.append(audio_data, child_data, axis=0)
 #                else:
@@ -259,7 +260,7 @@ class StorageEngine:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}")
         parts = []
 
-        # check for signal childs
+        # check for engine childs
         if len(audio_meta.child_names) > 0:
             for child_index in audio_meta.child_indices:
                 child_data = self._traverse_object(collection, engine, child_index, absolute, chunk_start, chunk_stop, unprocessed)
@@ -268,7 +269,8 @@ class StorageEngine:
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
-            audio_data = np.zeros((1, self.total_samples), dtype=np.float32)
+            audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx if absolute else self.total_samples
+            audio_data = np.zeros((1, audio_data_lenght), dtype=np.float32)
 #                if 'audio_data' in locals():
 #                    audio_data = np.append(audio_data, child_data, axis=0)
 #                else:
@@ -283,7 +285,7 @@ class StorageEngine:
         audio_meta = self._backend.get_meta(path=f"/{collection}")
         parts = []
 
-        # check for signal childs
+        # check for collection childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
                 child_data = self._traverse_engine(collection, child_name, absolute, chunk_start, chunk_stop, unprocessed)
@@ -292,7 +294,8 @@ class StorageEngine:
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
-            audio_data = np.zeros((1, self.total_samples), dtype=np.float32)
+            audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx if absolute else self.total_samples
+            audio_data = np.zeros((1, audio_data_lenght), dtype=np.float32)
 #                if 'audio_data' in locals():
 #                    audio_data = np.append(audio_data, child_data, axis=0)
 #                else:
@@ -303,30 +306,39 @@ class StorageEngine:
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
-    def _traverse_scene(self, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], unprocessed: bool) -> np.ndarray:
-        # TBD for acoustic render
-        audio_meta = self._backend.get_meta(path=f"/{collection}")
-        parts = []
-
-        # check for signal childs
-        if len(audio_meta.child_names) > 0:
-            for child_name in audio_meta.child_names:
-                child_data = self._traverse_collection(child_name, absolute, chunk_start, chunk_stop, unprocessed)
-                parts.append(child_data)
-        if parts:
-            audio_data = np.concatenate(parts, axis=0)
-            parts = None
-        else:
-            audio_data = np.zeros((1, self.total_samples), dtype=np.float32)
+    def _traverse_scene(self, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], unprocessed: bool) -> Dict[str, Dict[str, Dict[str, np.ndarray]]]:
+        # to be used for acoustic render
+        scene = {}
+        collection_paths = self._backend.list(path="/")
+        for collection in collection_paths:
+            collection_meta = self._backend.get_meta(path=f"/{collection}")
+            if len(collection_meta.child_names) > 0:
+                scene[collection] = {}
+                for engine in collection_meta.child_names:
+                    engine_meta = self._backend.get_meta(path=f"/{collection}/{engine}")
+                    if len(engine_meta.child_names) > 0:
+                        scene[collection][engine] = {}
+                        for obj_idx in engine_meta.child_indices:
+                            obj_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}")
+                            if len(obj_meta.child_names) > 0:
+                                scene[collection][engine][obj_idx] = {}
+                                for track_name in obj_meta.child_names:
+                                    scene[collection][engine][obj_idx] = {track_name: self._traverse_track(collection, engine, obj_idx, track_name, absolute, chunk_start, chunk_stop, unprocessed)}
+#            if parts:
+#                audio_data = np.concatenate(parts, axis=0)
+#                parts = None
+#            else:
+#                audio_data_lenght = self.total_samples + audio_meta.absolute_sample_idx if absolute else self.total_samples
+#                audio_data = np.zeros((1, audio_data_lenght), dtype=np.float32)
 #                if 'audio_data' in locals():
 #                    audio_data = np.append(audio_data, child_data, axis=0)
 #                else:
 #                    audio_data = child_data
 #        if not 'audio_data' in locals():
 #            audio_data = np.zeros((1,self.total_samples), dtype=np.float32)
-
-        audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
-        return audio_data
+#
+#        audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
+#        return audio_data
 
     def _apply_behavior(self, audio_data: np.ndarray, audio_meta: AudioDataType):
         if audio_meta.default_behavior == DefaultBehavior.NONE.value:
