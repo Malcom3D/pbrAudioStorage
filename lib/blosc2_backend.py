@@ -314,7 +314,7 @@ class Blosc2Backend:
             sample_stop = sample_stop if sample_stop < schema.total_samples else schema.total_samples
             if not audio_data.shape[0] == schema.total_samples:
                 data_pad = np.zeros((schema.total_samples,), dtype=np_dtype)
-                data_pad[sample_start:sample_stop] = audio_data[sample_start:sample_stop]
+                data_pad[sample_start:sample_stop] = audio_data
                 audio_data = data_pad
             # write signal's audio_data to storage
             track_arr[signal_idx] = audio_data
