@@ -352,18 +352,18 @@ class Blosc2Backend:
 #            abs_audio_data = np.zeros((abs_data_length-abs_start), dtype=np.float32)
             abs_audio_data = np.zeros((abs_data_length), dtype=np.float32)
 
-            if chunk_stop is not None and chunk_stop <= track_meta.absolute_sample_idx:
-                return abs_audio_data.reshape(1,-1)
-
-            chunk_start = track_meta.absolute_sample_idx if chunk_start is None else max(track_meta.absolute_sample_idx, chunk_start)
+            chunk_start = 0 if chunk_start is None else chunk_start
             chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
-             
+            if chunk_stop is not None and chunk_stop <= track_meta.absolute_sample_idx and 0 <= chunk_start < track_meta.absolute_sample_idx:
+                return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
+
             data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
+            abs_start = track_meta.absolute_sample_idx if chunk_start == 0 else chunk_start
 #            data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else schema.total_samples
 
-            abs_audio_data[chunk_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
-            return abs_audio_data.reshape(1,-1)
+            abs_audio_data[abs_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
+            return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
 
     def get_child(self, paths: List[str] = ['/']) -> List[str]:
         for path in paths:
