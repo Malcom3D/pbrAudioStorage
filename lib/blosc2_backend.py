@@ -106,7 +106,7 @@ class Blosc2Backend:
                     return
         self._wstore.attrs['metadata'] += [schema_dict]
 
-    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash=obj.hash) -> None:
+    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash: str) -> None:
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
         absolute_sample_idx = schema.absolute_sample_idx
