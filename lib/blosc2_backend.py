@@ -106,7 +106,7 @@ class Blosc2Backend:
                     return
         self._wstore.attrs['metadata'] += [schema_dict]
 
-    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str) -> None:
+    def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash=obj.hash) -> None:
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
         absolute_sample_idx = schema.absolute_sample_idx
@@ -159,6 +159,7 @@ class Blosc2Backend:
         # write the object's metadata
         self._wstore[f"/{collection}/{engine}/{obj_idx}"].attrs['metadata'] = AudioDataType(
             name=obj_name,
+            hash=obj_hash,
             id=obj_idx,
             data_type=schema.default_kinds['object'],
             default_behavior=schema.default_behaviors['object'],

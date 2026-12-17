@@ -146,7 +146,7 @@ class StorageEngine:
         # Materialize schema
         objs = getattr(config, schema.objs_type)
         for obj in objs:
-            self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name)
+            self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
 
     def write(self, collection: str, engine: str, obj_idx: int, track_name: str, audio_data: np.ndarray, sample_start: int = 0, sample_stop: int = None, signal_name: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None) -> None:
         """

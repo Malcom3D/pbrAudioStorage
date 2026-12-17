@@ -56,6 +56,7 @@ class AudioDataType:
     # ---- identity ----
     name: str
     id: int = 0
+    hash: str = None # per-object unique hash
 
     # ---- data-shape semantics ----
     data_type: str = DataTypeKind.CUSTOM.value
@@ -91,7 +92,7 @@ class AudioDataType:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AudioDataType":
         known = {
-            "name", "id", "data_type", "default_behavior", "start_frame", "start_sample", "absolute_sample_idx",
+            "name", "id", "hash", "data_type", "default_behavior", "start_frame", "start_sample", "absolute_sample_idx",
             "sample_rate", "bit_depth", "subtype", "channels", "track_group",
             "surround_type", "ambisonic_order", "layout",
             "child_indices", "child_names", "chains", "metadata",
