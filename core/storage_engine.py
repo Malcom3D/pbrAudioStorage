@@ -746,3 +746,17 @@ class StorageEngine:
     def clear_chains(self, collection: str, engine: str, obj_idx: int, track_name: str) -> int:
         """Convenience wrapper: remove all chains from a track's signals."""
         return self.set_chains(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, chains=None)
+
+    def solve_hash(self, obj_hash: str):
+        # get all object path with obj_hash in meta.hash
+        paths = []
+        collection_paths = self._backend.list()
+        for collection_path in collection_paths:
+            engine_paths = self._backend.list(collection_path)
+            for engine_paths in engine_path:
+                obj_paths = self._backend.list(engine_path)
+                for obj_path in obj_paths:
+                    obj_meta = self._backend.get_meta(obj_path)
+                    if obj_hash == obj_meta.hash:
+                        paths += [obj_path]
+        return paths
