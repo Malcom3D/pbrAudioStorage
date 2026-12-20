@@ -69,8 +69,8 @@ class Blosc2Backend:
         self._wstore = self.open(self.urlpath, mode='a', cparams=self.cparams, dparams=self.dparams)
         _BACKEND_REGISTRY[self.urlpath] = self
 
-#    def __del__(self):
-#        Blosc2Backend.close_all()
+    def __del__(self):
+        Blosc2Backend.close_all()
 
     @classmethod
     def close_all(cls):
@@ -99,7 +99,7 @@ class Blosc2Backend:
     def register(self, schema: AudioSchema) -> None:
         # save the AudioSchema to the blosc2.TreeStore attrs schemas metadata
         schema_dict = schema.to_dict()
-        if hasattr(self._wstore.attrs, 'metadata'):
+        if hasattr(self._wstore, 'attrs') and hasattr(self._wstore.attrs, 'metadata'):
             schema_registry = self._wstore.attrs['metadata']
             for _schema in schema_registry:
                 if _schema == schema_dict:
