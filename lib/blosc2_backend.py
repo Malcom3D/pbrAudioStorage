@@ -367,6 +367,19 @@ class Blosc2Backend:
             abs_audio_data[abs_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
             return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
 
+    def delete(self, path: str):
+        """Delete a path from storage"""
+        try:
+            del self._wstore[path]
+        except Exception as e:
+            raise BackendError(f"Cannot remove {path}: {e}") from e
+
+        # remove path from cached paths
+        try:
+            self._wpaths.remove(path)
+        except:
+            pass
+
     def get_child(self, paths: List[str] = ['/']) -> List[str]:
         for path in paths:
             childs = self._wstore.get_descendants(path)

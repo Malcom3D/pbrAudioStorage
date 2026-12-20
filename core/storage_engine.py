@@ -148,6 +148,21 @@ class StorageEngine:
         for obj in objs:
             self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
 
+    def delete(self, path: str):
+        """Delete a path from backend"""
+        if not path.startswith('/'):
+            raise StorageError(f"Path must start with '/': {path}")
+
+        if len(path) > 1 and path.endswith('/'):
+            path = path.rstrip('/')
+
+        # delete path from backend
+        try:
+            self._backend.delete(path)
+        except Exception as e:
+            raise StorageError(f"Cannot remove {path}: {e}") from e
+
+
     def write(self, collection: str, engine: str, obj_idx: int, track_name: str, audio_data: np.ndarray, sample_start: int = 0, sample_stop: int = None, signal_name: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None) -> None:
         """
         Write signal to the backend offloading the caller class. The caller class call write with:
