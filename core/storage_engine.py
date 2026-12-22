@@ -73,14 +73,14 @@ class StorageEngine:
         sfps = ( fps / fps_base ) * subframes # subframes per seconds
         self.total_samples = int(config.system.total_frames * sample_rate / sfps)
 
-        if config.storage.blosc2_codec == "LZ4":
-            cparams = blosc2.CParams(codec=blosc2.Codec.LZ4, clevel=config.storage.blosc2_clevel, typesize=np.dtype(np.dtype).itemsize, nthreads=config.storage.blosc2_cparams_threads)
-        dparams = blosc2.DParams(nthreads=config.storage.blosc2_dparams_threads)
+        if config.storage.audio_storage.blosc2_codec == "LZ4":
+            cparams = blosc2.CParams(codec=blosc2.Codec.LZ4, clevel=config.storage.audio_storage.blosc2_clevel, typesize=np.dtype(np.dtype).itemsize, nthreads=config.storage.audio_storage.blosc2_cparams_threads)
+        dparams = blosc2.DParams(nthreads=config.storage.audio_storage.blosc2_dparams_threads)
 
         # resolve url
         if self.urlpath is None:
-            self.urlpath = config.storage.root_path or f"{config.system.cache_path}/storage"
-            self.backend = config.storage.backend
+            self.urlpath = config.storage.audio_storage.root_path or f"{config.system.cache_path}/storage"
+            self.backend = config.storage.audio_storage.backend
 
         # collection label
         self.collection = config.system.collection
