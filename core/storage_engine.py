@@ -710,10 +710,7 @@ class StorageEngine:
         except Exception as e:
             raise StorageError(f"Cannot read track meta at {path}: {e}") from e
 
-    def get_signal_meta(self, collection: str, engine: str,
-                        obj_idx: int, track_name: str,
-                        signal_name: Optional[str] = None,
-                        signal_idx: Optional[int] = None) -> AudioDataType:
+    def get_signal_meta(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: Optional[str] = None, signal_idx: Optional[int] = None) -> AudioDataType:
         """
         Read the AudioDataType stored on a *signal* node.
         """
