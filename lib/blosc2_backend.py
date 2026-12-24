@@ -109,7 +109,9 @@ class Blosc2Backend:
             schema_registry = self.get_meta()
             for _schema in schema_registry:
                 if _schema.to_dict() == schema.to_dict():
+                    debug_print('register: schema already in registry')
                     return False
+        debug_print('register: new schema registered')
         self._wstore.attrs['metadata'] += [schema.to_dict()]
         return True
 
