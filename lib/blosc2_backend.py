@@ -104,15 +104,17 @@ class Blosc2Backend:
 
     def register(self, schema: AudioSchema) -> None:
         # save the AudioSchema to the blosc2.TreeStore attrs schemas metadata
-        if hasattr(self._wstore, 'attrs') and hasattr(self._wstore.attrs, 'metadata'):
+#        if hasattr(self._wstore, 'attrs') and hasattr(self._wstore.attrs, 'metadata'):
 #            schema_registry = self._wstore.attrs['metadata']
-            schema_registry = self.get_meta()
-            for _schema in schema_registry:
-                if _schema.to_dict() == schema.to_dict():
-                    debug_print('register: schema already in registry')
-                    return False
-        debug_print('New schema registered')
+#            schema_registry = self.get_meta()
+#            for _schema in schema_registry:
+        debug_print('Check schema registration')
+        for _schema in self._wstore.attrs['metadata']:
+            if _schema == schema.to_dict():
+                debug_print('register: schema already in registry')
+                return False
         self._wstore.attrs['metadata'] += [schema.to_dict()]
+        debug_print('New schema registered')
         return True
 
     def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash: str) -> None:
