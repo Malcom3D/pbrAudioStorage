@@ -151,7 +151,8 @@ class StorageEngine:
         if need_materialize:
             objs = getattr(config, schema.objs_type)
             for obj in objs:
-                self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
+                if not (schema.objs_type == 'sources' and obj.type in ['OBJECT', 'FRACTURE', 'PARTICLES']):
+                    self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
 
     def delete(self, path: str):
         """Delete a path from backend"""
