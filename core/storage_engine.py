@@ -720,6 +720,13 @@ class StorageEngine:
         except Exception as e:
             raise StorageError(f"Cannot read signal meta at {path} (signal_name={signal_name!r}, signal_idx={signal_idx!r}): {e}") from e
 
+    def list_tracks(self, collection: str, engine: str, obj_idx: int) -> List[str]:
+        """
+        Return list of track paths of a object.
+        """
+        path = f'{collection}/{engine}/{obj_idx}'
+        return self._backend.list(path)
+
     def list_signals(self, collection: str, engine: str, obj_idx: int, track_name: str) -> List[str]:
         """
         Return the child (signal) names of a track.
@@ -765,7 +772,7 @@ class StorageEngine:
         collection_paths = self._backend.list()
         for collection_path in collection_paths:
             engine_paths = self._backend.list(collection_path)
-            for engine_paths in engine_path:
+            for engine_path in engine_paths:
                 obj_paths = self._backend.list(engine_path)
                 for obj_path in obj_paths:
                     obj_meta = self._backend.get_meta(obj_path)
