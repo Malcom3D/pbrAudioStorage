@@ -22,6 +22,9 @@ import numpy as np
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Iterable
 
+from pbrAudioCommon import EntityManager
+from pbrAudioCommon import debug_print, set_debug, set_debug_prefix
+
 from ..lib.schema import AudioSchema
 from ..lib.audio_data_type import AudioDataType, DataTypeKind, DefaultBehavior
 from ..lib.blosc2_backend import Blosc2Backend
@@ -33,8 +36,6 @@ from ..timeline import TimelineIndex
 
 from ..dag.dag_builder import DagBuilder
 from ..dag.dag_evaluator import DagEvaluator, Props
-
-from pbrAudioCommon import EntityManager
 
 _BACKENDS: Dict[str, Type[Any]] = {
     "blosc2": Blosc2Backend,
@@ -65,6 +66,9 @@ class StorageEngine:
     def __post_init__(self):
         config = self.entity_manager.get('config')
 
+        set_debug(config.system.debug)
+        set_debug_prefix(self.__class__.__name__)
+
         # Determine total samples
         fps = config.system.fps
         fps_base = config.system.fps_base
@@ -89,7 +93,7 @@ class StorageEngine:
         cls = _BACKENDS[self.backend]
         if cls is None:
             raise StorageError(f"unknown backend {self.backend!r}; known: {sorted(_BACKENDS)}")
-        self._backend = cls(urlpath=self.urlpath, cparams=cparams, dparams=dparams)
+        self._backend = cls(urlpath=self.urlpath, cparams=cparams, dparams=dparams, debug=config.system.debug)
 
     def register(self, collection: str, objs_type: str, engine: str, track_group: str, track_names: Sequence[str], signal_type: str, default_behaviors: Dict[str, str], default_kinds: Dict[str, str], absolute_sample_idx: int = 0, total_samples: int = None, sample_rate: int = None, bit_depth: int = None, subtype: str = None, metadata: Optional[Dict[str, Any]] = None):
         """
@@ -141,12 +145,13 @@ class StorageEngine:
         # validate schema
         schema.validate()
         schema.validate_chain()
-        self._backend.register(schema=schema)
+        need_materialize = self._backend.register(schema=schema)
 
         # Materialize schema
-        objs = getattr(config, schema.objs_type)
-        for obj in objs:
-            self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
+        if need_materialize:
+            objs = getattr(config, schema.objs_type)
+            for obj in objs:
+                self._backend.materialize(collection=collection, engine=engine, obj_idx=obj.idx, obj_name=obj.name, obj_hash=obj.hash)
 
     def delete(self, path: str):
         """Delete a path from backend"""

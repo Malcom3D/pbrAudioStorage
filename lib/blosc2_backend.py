@@ -24,6 +24,8 @@ from collections import deque
 from typing import List, Tuple, Any, Dict, Optional
 from dataclasses import dataclass, field
 
+from pbrAudioCommon import debug_print, set_debug, set_debug_prefix
+
 from ..lib.audio_data_type import AudioDataType
 from ..lib.schema import AudioSchema
 from ..utils.errors import BackendError
@@ -50,11 +52,15 @@ class Blosc2Backend:
     urlpath: str
     cparams: blosc2.CParams = None
     dparams: blosc2.DParams = None
+    debug: bool = False
     _wstore: Optional[blosc2.TreeStore] = field(default=None, init=False, repr=False)
     _wpaths: List[str] = field(default_factory=list)
     _queue: deque = field(default_factory=deque)
 
     def __post_init__(self):
+        set_debug(self.debug)
+        set_debug_prefix(self.__class__.__name__)
+
         self.urlpath = os.path.abspath(self.urlpath)
 
         existing = _BACKEND_REGISTRY.get(self.urlpath)
@@ -98,13 +104,14 @@ class Blosc2Backend:
 
     def register(self, schema: AudioSchema) -> None:
         # save the AudioSchema to the blosc2.TreeStore attrs schemas metadata
-        schema_dict = schema.to_dict()
         if hasattr(self._wstore, 'attrs') and hasattr(self._wstore.attrs, 'metadata'):
-            schema_registry = self._wstore.attrs['metadata']
+#            schema_registry = self._wstore.attrs['metadata']
+            schema_registry = self.get_meta()
             for _schema in schema_registry:
-                if _schema == schema_dict:
-                    return
-        self._wstore.attrs['metadata'] += [schema_dict]
+                if _schema.to_dict() == schema.to_dict():
+                    return False
+        self._wstore.attrs['metadata'] += [schema.to_dict()]
+        return True
 
     def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash: str) -> None:
         schema = self.get_schema(collection, engine)
@@ -310,15 +317,25 @@ class Blosc2Backend:
                 track_arr.attrs['signals'] = [signal_meta.to_dict() for signal_meta in signals_meta]
 
             # check audio_data length
+            debug_print('_write: check audio_data length', audio_data.shape, np.count_nonzero(audio_data))
             audio_data = audio_data if audio_data.ndim == 1 else audio_data.T
+            debug_print('_write: check audio_data length', audio_data.shape, np.count_nonzero(audio_data))
             np_dtype = np.float32 if schema.signal_type == "float32" else np.float64
+
             sample_stop = audio_data.shape[0] if sample_stop is None else sample_stop
             sample_stop = sample_stop if sample_stop < schema.total_samples else schema.total_samples
-            if not audio_data.shape[0] == schema.total_samples:
+
+            debug_print('_write: schema.total_samples', schema.total_samples, 'sample_stop', sample_stop)
+
+            if audio_data.shape[0] < schema.total_samples:
                 data_pad = np.zeros((schema.total_samples,), dtype=np_dtype)
                 data_pad[sample_start:sample_stop] = audio_data
                 audio_data = data_pad
+            elif audio_data.shape[0] > schema.total_samples:
+                audio_data = audio_data[:sample_stop]
+
             # write signal's audio_data to storage
+            debug_print('_write: write signals audio_data to storage', audio_data.shape, np.count_nonzero(audio_data))
             track_arr[signal_idx] = audio_data
 
             # rewrite track_arr to storage
@@ -417,7 +434,7 @@ class Blosc2Backend:
                 return track_arr.attrs['signals'][path_parts[5]].child_names
         return self._wstore.get_children(path)
 
-    def get_meta(self, path: str = '/', signal_name: str = None, signal_idx: int = None) -> AudioDataType:
+    def get_meta(self, path: str = '/', signal_name: str = None, signal_idx: int = None) -> AudioDataType | AudioSchema:
         # Normalize: strip trailing slash unless it's the root
         if len(path) == 1 and path.endswith('/'):
             schemas = []
@@ -441,6 +458,20 @@ class Blosc2Backend:
         for schema in self._wstore.attrs['metadata']:
             if schema['collection'] == collection and schema['engine'] == engine:
                 return AudioSchema.from_dict(schema)
+
+    def del_schema(self, collection: str, engine: str = None) -> bool:
+        new_registry = []
+        try:
+            for schema in self._wstore.attrs['metadata']:
+                if engine is None and not schema['collection'] == collection:
+                    new_registry += [schema]
+                elif engine is not None and not (schema['collection'] == collection and schema['engine'] == engine):
+                    new_registry += [schema]
+            self._wstore.attrs['metadata'] = new_registry
+            return True
+        except Exception as e:
+            raise BackendError(f"Schema not deleted", e)
+            return False
 
     def set_chains(self, collection: str, engine: str, obj_idx: int, track_name: str, chains: Optional[Dict[str, Any]], signal_names: Optional[List[str]] = None) -> int:
         """
