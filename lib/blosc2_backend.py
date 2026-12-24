@@ -111,11 +111,12 @@ class Blosc2Backend:
                 if _schema.to_dict() == schema.to_dict():
                     debug_print('register: schema already in registry')
                     return False
-        debug_print('register: new schema registered')
+        debug_print('New schema registered')
         self._wstore.attrs['metadata'] += [schema.to_dict()]
         return True
 
     def materialize(self, collection: str, engine: str, obj_idx: int, obj_name: str, obj_hash: str) -> None:
+        debug_print('Materialize registered schema for collection', collection, 'engine', engine, 'obj_name', obj_name)
         schema = self.get_schema(collection, engine)
         signal_names = schema.signal_names or []
         absolute_sample_idx = schema.absolute_sample_idx
