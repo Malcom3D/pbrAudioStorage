@@ -210,6 +210,15 @@ class StorageEngine:
             audio_data = self._apply_kinds(audio_data, audio_meta)
         return audio_data
 
+    def _align_parts_shape(self, parts: List[np.ndarray]) -> List[np.ndarray]:
+        parts_shape = max(part.shape[1] for part in parts)
+        for idx in range(len(parts)):
+            if not parts[idx].shape[1] == parts_shape:
+                part_zero = np.zeros((parts[idx].shape[0],parts_shape), dtype=np.float32)
+                part_zero[:,0:parts[idx].shape[1]] = parts[idx]
+                parts[idx] = part_zero
+        return parts
+
     def _traverse_signal(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: str, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}", signal_name=signal_name)
         signal_idx = audio_meta.id
@@ -222,8 +231,11 @@ class StorageEngine:
                 child_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=child_idx, chunk_start=chunk_start, chunk_stop=chunk_stop, absolute=absolute)
 #                audio_data = np.append(audio_data, child_data, axis=0)
                 parts.append(child_data)
-        audio_data = np.concatenate(parts, axis=0)
-        parts = None
+        if parts:
+            # align parts shape
+            parts = self._align_parts_shape(parts)
+            audio_data = np.concatenate(parts, axis=0)
+            parts = None
         audio_data = self._process_audio(audio_data, audio_meta, unprocessed)
         return audio_data
 
@@ -237,6 +249,8 @@ class StorageEngine:
                 child_data = self._traverse_signal(collection, engine, obj_idx, track_name, child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
+            # align parts shape
+            parts = self._align_parts_shape(parts)
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
@@ -260,8 +274,11 @@ class StorageEngine:
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
                 child_data = self._traverse_track(collection, engine, obj_idx, child_name, absolute, chunk_start, chunk_stop, unprocessed)
+                debug_print('child_data', engine, obj_idx, child_name, child_data.shape, np.count_nonzero(child_data))
                 parts.append(child_data)
         if parts:
+            # align parts shape
+            parts = self._align_parts_shape(parts)
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
@@ -287,6 +304,8 @@ class StorageEngine:
                 child_data = self._traverse_object(collection, engine, child_index, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
+            # align parts shape
+            parts = self._align_parts_shape(parts)
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:
@@ -312,6 +331,8 @@ class StorageEngine:
                 child_data = self._traverse_engine(collection, child_name, absolute, chunk_start, chunk_stop, unprocessed)
                 parts.append(child_data)
         if parts:
+            # align parts shape
+            parts = self._align_parts_shape(parts)
             audio_data = np.concatenate(parts, axis=0)
             parts = None
         else:

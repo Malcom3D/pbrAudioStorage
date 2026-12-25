@@ -359,21 +359,25 @@ class Blosc2Backend:
         Engine must read chunked or full audio data
         Reader must read chunked or full absolute audio data
         """
+        schema = self.get_schema(collection, engine)
+
         track_path = f"/{collection}/{engine}/{obj_idx}/{track_name}"
         track_arr = self._wstore[track_path]
 #        audio_data = track_arr[signal_idx]
+
         if not absolute:
             chunk_start = 0 if chunk_start is None else max(0, chunk_start)
-            chunk_stop = track_arr.shape[1] if chunk_stop is None else min(track_arr.shape[1], chunk_stop)
-            audio_data = track_arr[signal_idx, chunk_start:chunk_stop]
+            chunk_stop = schema.total_samples if chunk_stop is None else min(schema.total_samples, chunk_stop)
+            debug_print('chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'chunk_stop - chunk_start', chunk_stop - chunk_start)
+            audio_data = track_arr[signal_idx, chunk_start:chunk_stop] if track_arr[signal_idx].shape[0] == (chunk_stop - chunk_start) else np.zeros((chunk_stop - chunk_start,), dtype=np.float32)
+#            chunk_stop = track_arr.shape[1] if chunk_stop is None else min(track_arr.shape[1], chunk_stop)
+#            audio_data = track_arr[signal_idx, chunk_start:chunk_stop]  ########### se shape è 0 ritorna shape(1,0)
+#            audio_data = audio_data.reshape(1,-1) if audio_data.shape[0] == (chunk_stop - chunk_start) else np.zeros((1,chunk_stop - chunk_start), dtype=np.float32)
             return audio_data.reshape(1,-1)
         if absolute:
-            schema = self.get_schema(collection, engine)
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
             abs_data_length = track_meta.absolute_sample_idx + schema.total_samples
 
-#            abs_start = 0 if chunk_start is None else max(0, chunk_start)
-#            abs_audio_data = np.zeros((abs_data_length-abs_start), dtype=np.float32)
             abs_audio_data = np.zeros((abs_data_length), dtype=np.float32)
 
             chunk_start = 0 if chunk_start is None else chunk_start
@@ -381,12 +385,15 @@ class Blosc2Backend:
             if chunk_stop is not None and chunk_stop <= track_meta.absolute_sample_idx and 0 <= chunk_start < track_meta.absolute_sample_idx:
                 return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
 
-            data_start = chunk_start - track_meta.absolute_sample_idx if chunk_start > track_meta.absolute_sample_idx else 0
-            abs_start = track_meta.absolute_sample_idx if chunk_start == 0 else chunk_start
+            data_start = 0 if chunk_start < track_meta.absolute_sample_idx else chunk_start - track_meta.absolute_sample_idx
+            abs_start = chunk_start if chunk_start > track_meta.absolute_sample_idx else track_meta.absolute_sample_idx
+
 #            data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else track_arr.shape[1]
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else schema.total_samples
+            abs_stop = abs_start + (data_stop - data_start)
 
-            abs_audio_data[abs_start:chunk_stop] = track_arr[signal_idx, data_start:data_stop]
+            debug_print('schema.total_samples', schema.total_samples, 'abs_data_length', abs_data_length, 'chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'abs_start', abs_start, 'abs_stop', abs_stop, 'data_start', data_start, 'data_stop', data_stop, 'track_arr[signal_idx].shape[0]', track_arr[signal_idx].shape[0])
+            abs_audio_data[abs_start:abs_stop] = track_arr[signal_idx, data_start:data_stop] if not track_arr[signal_idx].shape[0] == 0 else np.zeros((data_stop - data_start,), dtype=np.float32)
             return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
 
     def delete(self, path: str):
