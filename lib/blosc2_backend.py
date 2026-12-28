@@ -353,11 +353,11 @@ class Blosc2Backend:
         import gc
         gc.collect()
 
-    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute: bool = False, chunk_start: int = None, chunk_stop: int = None) -> np.ndarray:
+    def read(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_idx: int, absolute: bool = False, chunk_start: int = None, chunk_stop: int = None, chunk_stride: int = None) -> np.ndarray:
         """
         Read a signal
         Engine must read chunked or full audio data
-        Reader must read chunked or full absolute audio data
+        Reader must read sliced, chunked or full absolute audio data
         """
         schema = self.get_schema(collection, engine)
 
@@ -378,12 +378,12 @@ class Blosc2Backend:
             track_meta = self.get_meta(path=track_path, signal_idx=signal_idx)
             abs_data_length = track_meta.absolute_sample_idx + schema.total_samples
 
-            abs_audio_data = np.zeros((abs_data_length), dtype=np.float32)
-
+            samples_slice = None if chunk_stride is None else slice(chunk_start, chunk_stop, chunk_stride)
             chunk_start = 0 if chunk_start is None else chunk_start
             chunk_stop = abs_data_length if chunk_stop is None else min(abs_data_length, chunk_stop)
             if chunk_stop is not None and chunk_stop <= track_meta.absolute_sample_idx and 0 <= chunk_start < track_meta.absolute_sample_idx:
-                return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
+                zeros_data_length = chunk_stop - chunk_start if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
+                return np.zeros((1,zeros_data_length), dtype=np.float32)
 
             data_start = 0 if chunk_start < track_meta.absolute_sample_idx else chunk_start - track_meta.absolute_sample_idx
             abs_start = chunk_start if chunk_start > track_meta.absolute_sample_idx else track_meta.absolute_sample_idx
@@ -393,8 +393,24 @@ class Blosc2Backend:
             abs_stop = abs_start + (data_stop - data_start)
 
             debug_print('schema.total_samples', schema.total_samples, 'abs_data_length', abs_data_length, 'chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'abs_start', abs_start, 'abs_stop', abs_stop, 'data_start', data_start, 'data_stop', data_stop, 'track_arr[signal_idx].shape[0]', track_arr[signal_idx].shape[0])
-            abs_audio_data[abs_start:abs_stop] = track_arr[signal_idx, data_start:data_stop] if not track_arr[signal_idx].shape[0] == 0 else np.zeros((data_stop - data_start,), dtype=np.float32)
-            return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
+ 
+            rel_abs_length = chunk_stop - chunk_start if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
+
+            rel_abs_start = abs_start - chunk_start if chunk_stride is None else 0
+            rel_abs_stop = abs_stop - abs_start if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
+
+            abs_audio_data = np.zeros((rel_abs_length), dtype=np.float32)
+            if chunk_stride is None:
+                abs_audio_data[rel_abs_start:rel_abs_stop] = track_arr[signal_idx, data_start:data_stop] if not track_arr[signal_idx].shape[0] == 0 else np.zeros((data_stop - data_start,), dtype=np.float32)
+                return abs_audio_data.reshape(1,-1)
+            else:
+                chunk_slice = (slice(signal_idx + 1), samples_slice)
+                abs_audio_data[rel_abs_start:rel_abs_stop] = track_arr.slice(chunk_slice)
+                return abs_audio_data.reshape(1,-1)
+
+#            abs_audio_data = np.zeros((abs_data_length), dtype=np.float32)
+#            abs_audio_data[abs_start:abs_stop] = track_arr[signal_idx, data_start:data_stop] if not track_arr[signal_idx].shape[0] == 0 else np.zeros((data_stop - data_start,), dtype=np.float32)
+#            return abs_audio_data[chunk_start:chunk_stop].reshape(1,-1)
 
     def delete(self, path: str):
         """Delete a path from storage"""
@@ -442,9 +458,64 @@ class Blosc2Backend:
             track_arr = self._wstore[track_path]
             if len(path_parts) == 4:
                 return track_arr.attrs['track'].child_names
-            elif len(path_parts) > 4 and path_parts[5] in track_arr.attrs['track'].child_names:
-                return track_arr.attrs['signals'][path_parts[5]].child_names
+            elif len(path_parts) > 4 and path_parts[4] in track_arr.attrs['track'].child_names: # fix path_parts[5] -> path_parts[4] bug
+                return track_arr.attrs['signals'][path_parts[4]].child_names
         return self._wstore.get_children(path)
+
+    def list_paged(self, path: str = '/', offset: int = 0, limit: int = 100) -> Tuple[List[str], bool]:
+        """
+        Paginated immediate children of ``path``.
+
+        Mirrors :py:meth:`list` but returns only the [offset, offset+limit)
+        slice and a ``has_more`` flag.  For track/signal nodes the child list
+        is already stored as a flat ``attrs`` list, so this is O(limit)
+        in the number of children we return.
+        """
+        if offset < 0:
+            raise BackendError(f"list_paged: offset must be >= 0, got {offset}")
+        if limit < 0:
+            raise BackendError(f"list_paged: limit must be >= 0, got {limit}")
+
+        path_parts = path.strip('/').split('/') if path.strip('/') else []
+        n_parts = len(path_parts)
+
+        # Track node: children are the signal names in attrs['track'].
+        if n_parts >= 4:
+            track_path = "/" + "/".join(path_parts[0:4])
+            try:
+                track_arr = self._wstore[track_path]
+            except Exception as e:
+                raise BackendError(f"list_paged: cannot open {track_path}: {e}") from e
+
+            if n_parts == 4:
+                children = list(track_arr.attrs['track'].get('child_names', []))
+            elif n_parts > 4 and path_parts[4] in track_arr.attrs['track'].get('child_names', []):
+                sig_idx = track_arr.attrs['track']['child_names'].index(path_parts[4])
+                try:
+                    sig_meta = track_arr.attrs['signals'][sig_idx]
+                except (IndexError, KeyError):
+                    return ([], False)
+                children = list(sig_meta.get('child_names', []))
+            else:
+                return ([], False)
+
+            total = len(children)
+            page = children[offset:offset + limit]
+            return (page, (offset + limit) < total)
+
+        # Collection / engine / object node: immediate children live in the
+        # TreeStore hierarchy.  ``get_children`` returns immediate children
+        # (not descendants), so this remains O(immediate children).
+        try:
+            children = self._wstore.get_children(path or "/")
+        except Exception as e:
+            raise BackendError(f"list_paged: cannot list {path!r}: {e}") from e
+
+        # get_children returns full paths; normalize to bare names.
+        names = [c.rstrip("/").rsplit("/", 1)[-1] for c in children]
+        total = len(names)
+        page = names[offset:offset + limit]
+        return (page, (offset + limit) < total)
 
     def get_meta(self, path: str = '/', signal_name: str = None, signal_idx: int = None) -> AudioDataType | AudioSchema:
         # Normalize: strip trailing slash unless it's the root

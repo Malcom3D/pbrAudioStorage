@@ -16,7 +16,7 @@
 # along with pbrAudio.  If not, see <https://www.gnu.org/licenses/>.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 __author__ = "Malcom3D"
 __description__ = "High performance near-infinite multitrack raw audio storage with non-destructive signal processing on a DAG."
 
@@ -41,7 +41,6 @@ __all__ = [
     "DataTypeKind",
     "DefaultBehavior",
     "AudioSchema",
-    "validate_schema",
     "StorageEngine",
     "Blosc2Backend",
     "ZarrBackend",

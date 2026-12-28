@@ -96,6 +96,19 @@ class ZarrBackend:
         """
         pass
 
+    def list_paged(self, path: str = '/', offset: int = 0, limit: int = 100) -> Tuple[List[str], bool]:
+        """Paginated immediate children (stub: delegates to ``list``)."""
+        if offset < 0:
+            raise BackendError(f"list_paged: offset must be >= 0, got {offset}")
+        if limit < 0:
+            raise BackendError(f"list_paged: limit must be >= 0, got {limit}")
+
+        children = self.list(path) or []
+        names = [c.rstrip("/").rsplit("/", 1)[-1] for c in children]
+        total = len(names)
+        page = names[offset:offset + limit]
+        return (page, (offset + limit) < total)
+
     def get_meta(self, path: str = '/') -> AudioDataType:
         """
         Default stub method
