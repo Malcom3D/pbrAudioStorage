@@ -744,6 +744,18 @@ class StorageEngine:
         except Exception:
             return False
 
+    def get_meta(self, path: str = '/', signal_name: str = None, signal_idx: int = None) -> AudioDataType | AudioSchema:
+        """
+        Read the AudioDataType stored on nodes.
+
+        Wraps the backend so callers never touch `_wstore` directly.
+        Raises `StorageError` if the node is missing.
+        """
+        try:
+            return self._backend.get_meta(path=path, signal_name=signal_name, signal_idx=signal_idx)
+        except Exception as e:
+            raise StorageError(f"Cannot read track meta at {path}: {e}") from e
+
     def get_track_meta(self, collection: str, engine: str, obj_idx: int, track_name: str) -> AudioDataType:
         """
         Read the AudioDataType stored on a *track* node.
