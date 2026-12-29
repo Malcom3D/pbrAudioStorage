@@ -244,9 +244,9 @@ class StorageEngine:
         parts = []
 
         # check for track childs
-        if len(audio_meta.child_names) > 0:
+        if len(audio_meta.child_indices) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_signal(collection, engine, obj_idx, track_name, child_name, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+                child_data = self._traverse_signal(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_name=child_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
                 parts.append(child_data)
         if parts:
             # align parts shape
@@ -277,8 +277,7 @@ class StorageEngine:
         # check for object childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_track(collection, engine, obj_idx, child_name, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
-                debug_print('child_data', engine, obj_idx, child_name, child_data.shape, np.count_nonzero(child_data))
+                child_data = self._traverse_track(collection=collection, engine=engine, obj_idx=obj_idx, track_name=child_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
                 parts.append(child_data)
         if parts:
             # align parts shape
@@ -309,7 +308,7 @@ class StorageEngine:
         # check for engine childs
         if len(audio_meta.child_names) > 0:
             for child_index in audio_meta.child_indices:
-                child_data = self._traverse_object(collection, engine, child_index, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+                child_data = self._traverse_object(collection=collection, engine=engine, obj_idx=child_index, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
                 parts.append(child_data)
         if parts:
             # align parts shape
@@ -340,7 +339,7 @@ class StorageEngine:
         # check for collection childs
         if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
-                child_data = self._traverse_engine(collection, child_name, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+                child_data = self._traverse_engine(collection=collection, engine=child_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
                 parts.append(child_data)
         if parts:
             # align parts shape
