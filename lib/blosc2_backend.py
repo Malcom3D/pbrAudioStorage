@@ -453,13 +453,26 @@ class Blosc2Backend:
 
     def list(self, path: str = '/') -> List[str]:
         path_parts = path.strip('/').split('/')
+#        if len(path_parts) >= 4:
+#            track_path = "/" + "/".join(path_parts[0:4]) if path_parts else "/"
+#            track_arr = self._wstore[track_path]
         if len(path_parts) >= 4:
-            track_path = "/" + "/".join(path_parts[0:4]) if path_parts else "/"
-            track_arr = self._wstore[track_path]
-            if len(path_parts) == 4:
-                return track_arr.attrs['track'].child_names
-            elif len(path_parts) > 4 and path_parts[4] in track_arr.attrs['track'].child_names: # fix path_parts[5] -> path_parts[4] bug
-                return track_arr.attrs['signals'][path_parts[4]].child_names
+            meta = self.get_meta(path=path)
+            if len(meta.child_indices) > 0:
+                childs_path = []
+                for child_idx in meta.child_indices:
+                    if len(path_parts) > 4:
+                        childs_path += ([] if path_parts[4] == child_idx or path_parts[4] == meta.child_names[child_idx] else [f"{'/'.join(path_parts[0:4])}/{child_idx}"])
+                    else:
+                        childs_path += [f'{path}/{child_idx}']
+                return childs_path
+            return
+#        elif len(path_parts) > 4:
+#            meta = self.get_meta(path=path)
+#            if len(meta.child_names) > 0:
+#                for child_name in child_names:
+#                    return f'{path}/{child_name}'
+#            return
         return self._wstore.get_children(path)
 
     def list_paged(self, path: str = '/', offset: int = 0, limit: int = 100) -> Tuple[List[str], bool]:
@@ -527,14 +540,20 @@ class Blosc2Backend:
         if len(path) > 1 and path.endswith('/'):
             path = path.rstrip('/')
         path_parts = path.strip('/').split('/')
-        if len(path_parts) == 4:
-            track_arr = self._wstore[path]
-            if signal_name is not None or signal_idx is not None:
-                if signal_name in track_arr.attrs['track']['child_names'] or signal_idx in track_arr.attrs['track']['child_indices']:
-                    signal_idx = track_arr.attrs['track']['child_indices'][track_arr.attrs['track']['child_names'].index(signal_name)] if signal_name is not None else signal_idx
-                    return AudioDataType.from_dict(track_arr.attrs['signals'][signal_idx])
-            else:
+        if len(path_parts) >= 4:
+            track_arr = self._wstore[f"{'/'.join(path_parts[0:4])}"]
+            if len(path_parts) == 4:
                 return AudioDataType.from_dict(track_arr.attrs['track'])
+            if len(path_parts) > 4:
+                signal_args = signal_name if signal_name is not None else signal_idx
+                signal_args = signal_args if signal_args is not None else path_parts[4]
+                if signal_args in track_arr.attrs['track']['child_names']:
+                    signal_idx = track_arr.attrs['track']['child_indices'][track_arr.attrs['track']['child_names'].index(signal_args)]
+                elif signal_args in track_arr.attrs['track']['child_indices']:
+                    signal_idx = signal_args
+                else:
+                    return
+                return AudioDataType.from_dict(track_arr.attrs['signals'][signal_idx])
         return AudioDataType.from_dict(self._wstore[path].attrs['metadata'])
 
     def get_schema(self, collection: str, engine: str) -> AudioSchema:

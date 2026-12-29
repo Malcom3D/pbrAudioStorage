@@ -779,6 +779,17 @@ class StorageEngine:
         except Exception as e:
             raise StorageError(f"Cannot read signal meta at {path} (signal_name={signal_name!r}, signal_idx={signal_idx!r}): {e}") from e
 
+    def list(self, path: str = '/') -> List[str]:
+        """
+        Return immediate children of ``path``.
+        Wraps the backend so callers never touch `_wstore` directly.
+        Raises `StorageError` if the path is missing.
+        """
+        try:
+            return self._backend.list(path=path)
+        except Exception as e:
+            raise StorageError(f"Cannot list children of path {path}: {e}") from e
+
     def list_paged(self, prefix: str, offset: int = 0, limit: int = 100) -> Tuple[List[str], bool]:
         """
         Return immediate child names under ``prefix``, page [offset, offset+limit),
