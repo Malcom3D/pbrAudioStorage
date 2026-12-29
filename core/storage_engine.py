@@ -190,17 +190,17 @@ class StorageEngine:
         If ``unprocessed`` is True, returns raw float32 arrays evaluating the only the AudioDataType.default_behavior, without the signal processing chains.
         """
         if collection is not None and engine is not None and obj_idx is not None and track_name is not None and signal_name is not None:
-            return self._traverse_signal(collection, engine, obj_idx, track_name, signal_name, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_signal(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_name=child_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
         elif collection is not None and engine is not None and obj_idx is not None and track_name is not None and signal_name is None:
-            return self._traverse_track(collection, engine, obj_idx, track_name, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_track(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
         elif collection is not None and engine is not None and obj_idx is not None and track_name is None and signal_name is None:
-            return self._traverse_object(collection, engine, obj_idx, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_object(collection=collection, engine=engine, obj_idx=obj_idx, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
         elif collection is not None and engine is not None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_engine(collection, engine, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_engine(collection=collection, engine=engine, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
         elif collection is not None and engine is None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_collection(collection, absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_collection(collection=collection, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
         elif collection is None and engine is None and obj_idx is None and track_name is None and signal_name is None:
-            return self._traverse_scene(absolute, chunk_start, chunk_stop, chunk_stride, unprocessed)
+            return self._traverse_scene(absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
 
     def _process_audio(self, audio_data: np.ndarray, audio_meta: AudioDataType, unprocessed: bool):
         audio_data = self._apply_behavior(audio_data, audio_meta) if audio_data is not None else None

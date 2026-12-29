@@ -537,20 +537,27 @@ class Blosc2Backend:
             for schema in self._wstore.attrs['metadata']:
                 schemas += [AudioSchema.from_dict(schema)]
             return (schemas)
+
         if len(path) > 1 and path.endswith('/'):
             path = path.rstrip('/')
+
         path_parts = path.strip('/').split('/')
+
         if len(path_parts) >= 4:
             track_arr = self._wstore[f"{'/'.join(path_parts[0:4])}"]
             if len(path_parts) == 4:
                 return AudioDataType.from_dict(track_arr.attrs['track'])
             if len(path_parts) > 4:
                 signal_args = signal_name if signal_name is not None else signal_idx
+                debug_print('signal_args', signal_args, 'signal_name', signal_name, 'signal_idx', signal_idx)
                 signal_args = signal_args if signal_args is not None else path_parts[4]
+                debug_print('signal_args', signal_args, 'path_parts[4]', path_parts[4])
                 if signal_args in track_arr.attrs['track']['child_names']:
                     signal_idx = track_arr.attrs['track']['child_indices'][track_arr.attrs['track']['child_names'].index(signal_args)]
+                    debug_print('signal_args in child_names', 'signal_idx', signal_idx)
                 elif signal_args in track_arr.attrs['track']['child_indices']:
                     signal_idx = signal_args
+                    debug_print('signal_args in child_indices', 'signal_idx', signal_idx)
                 else:
                     return
                 return AudioDataType.from_dict(track_arr.attrs['signals'][signal_idx])
