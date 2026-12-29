@@ -221,7 +221,9 @@ class StorageEngine:
 
     def _traverse_signal(self, collection: str, engine: str, obj_idx: int, track_name: str, signal_name: str, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], chunk_stride: Optional[int], unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}", signal_name=signal_name)
-        signal_idx = audio_meta.id
+#        signal_idx = audio_meta.id
+        signal_idx = audio_meta.child_indices[audio_meta.child_names.index(signal_name)]
+        debug_print('_traverse_signal signal_idx', signal_idx, 'signal_name', signal_name)
         audio_data = self._backend.read(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_idx=signal_idx, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, absolute=absolute)
         parts = [audio_data]
 
@@ -241,10 +243,11 @@ class StorageEngine:
 
     def _traverse_track(self, collection: str, engine: str, obj_idx: int, track_name: str, absolute: bool, chunk_start: Optional[int], chunk_stop: Optional[int], chunk_stride: Optional[int], unprocessed: bool) -> np.ndarray:
         audio_meta = self._backend.get_meta(path=f"/{collection}/{engine}/{obj_idx}/{track_name}")
+        debug_print('_traverse_track audio_meta', audio_meta)
         parts = []
 
         # check for track childs
-        if len(audio_meta.child_indices) > 0:
+        if len(audio_meta.child_names) > 0:
             for child_name in audio_meta.child_names:
                 child_data = self._traverse_signal(collection=collection, engine=engine, obj_idx=obj_idx, track_name=track_name, signal_name=child_name, absolute=absolute, chunk_start=chunk_start, chunk_stop=chunk_stop, chunk_stride=chunk_stride, unprocessed=unprocessed)
                 parts.append(child_data)
