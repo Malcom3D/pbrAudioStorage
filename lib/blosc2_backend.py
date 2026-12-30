@@ -322,15 +322,11 @@ class Blosc2Backend:
                 track_arr.attrs['signals'] = [signal_meta.to_dict() for signal_meta in signals_meta]
 
             # check audio_data length
-            debug_print('_write: check audio_data length', audio_data.shape, np.count_nonzero(audio_data))
             audio_data = audio_data if audio_data.ndim == 1 else audio_data.T
-            debug_print('_write: check audio_data length', audio_data.shape, np.count_nonzero(audio_data))
             np_dtype = np.float32 if schema.signal_type == "float32" else np.float64
 
             sample_stop = audio_data.shape[0] if sample_stop is None else sample_stop
             sample_stop = sample_stop if sample_stop < schema.total_samples else schema.total_samples
-
-            debug_print('_write: schema.total_samples', schema.total_samples, 'sample_stop', sample_stop)
 
             if audio_data.shape[0] < schema.total_samples:
                 data_pad = np.zeros((schema.total_samples,), dtype=np_dtype)
@@ -340,7 +336,6 @@ class Blosc2Backend:
                 audio_data = audio_data[:sample_stop]
 
             # write signal's audio_data to storage
-            debug_print('_write: write signals audio_data to storage', audio_data.shape, np.count_nonzero(audio_data))
             track_arr[signal_idx] = audio_data
 
             # rewrite track_arr to storage
@@ -368,7 +363,6 @@ class Blosc2Backend:
         if not absolute:
             chunk_start = 0 if chunk_start is None else max(0, chunk_start)
             chunk_stop = schema.total_samples if chunk_stop is None else min(schema.total_samples, chunk_stop)
-            debug_print('chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'chunk_stop - chunk_start', chunk_stop - chunk_start)
             audio_data = track_arr[signal_idx, chunk_start:chunk_stop] if track_arr[signal_idx].shape[0] == (chunk_stop - chunk_start) else np.zeros((chunk_stop - chunk_start,), dtype=np.float32)
 #            chunk_stop = track_arr.shape[1] if chunk_stop is None else min(track_arr.shape[1], chunk_stop)
 #            audio_data = track_arr[signal_idx, chunk_start:chunk_stop]  ########### se shape è 0 ritorna shape(1,0)
@@ -392,12 +386,12 @@ class Blosc2Backend:
             data_stop = chunk_stop - track_meta.absolute_sample_idx if track_meta.absolute_sample_idx < chunk_stop < abs_data_length else schema.total_samples
             abs_stop = abs_start + (data_stop - data_start)
 
-            debug_print('schema.total_samples', schema.total_samples, 'abs_data_length', abs_data_length, 'chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'abs_start', abs_start, 'abs_stop', abs_stop, 'data_start', data_start, 'data_stop', data_stop, 'track_arr[signal_idx].shape[0]', track_arr[signal_idx].shape[0])
- 
             rel_abs_length = chunk_stop - chunk_start if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
 
             rel_abs_start = abs_start - chunk_start if chunk_stride is None else 0
-            rel_abs_stop = abs_stop - abs_start if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
+            rel_abs_stop = rel_abs_start + (abs_stop - abs_start) if chunk_stride is None else len(range(*samples_slice.indices(track_arr.shape[1])))
+
+            debug_print('schema.total_samples', schema.total_samples, 'track_meta.absolute_sample_idx', track_meta.absolute_sample_idx, 'abs_data_length', abs_data_length, 'chunk_start', chunk_start, 'chunk_stop', chunk_stop, 'chunk_stride', chunk_stride, 'abs_start', abs_start, 'abs_stop', abs_stop, 'data_start', data_start, 'data_stop', data_stop, 'rel_abs_start', rel_abs_start, 'rel_abs_stop', rel_abs_stop, 'rel_abs_length', rel_abs_length, 'track_arr[signal_idx].shape[0]', track_arr[signal_idx].shape[0])
 
             abs_audio_data = np.zeros((rel_abs_length), dtype=np.float32)
             if chunk_stride is None:
@@ -549,15 +543,11 @@ class Blosc2Backend:
                 return AudioDataType.from_dict(track_arr.attrs['track'])
             if len(path_parts) > 4:
                 signal_args = signal_name if signal_name is not None else signal_idx
-                debug_print('signal_args', signal_args, 'signal_name', signal_name, 'signal_idx', signal_idx)
                 signal_args = signal_args if signal_args is not None else path_parts[4]
-                debug_print('signal_args', signal_args, 'path_parts[4]', path_parts[4])
                 if signal_args in track_arr.attrs['track']['child_names']:
                     signal_idx = track_arr.attrs['track']['child_indices'][track_arr.attrs['track']['child_names'].index(signal_args)]
-                    debug_print('signal_args in child_names', 'signal_idx', signal_idx)
                 elif signal_args in track_arr.attrs['track']['child_indices']:
                     signal_idx = signal_args
-                    debug_print('signal_args in child_indices', 'signal_idx', signal_idx)
                 else:
                     return
                 return AudioDataType.from_dict(track_arr.attrs['signals'][signal_idx])
